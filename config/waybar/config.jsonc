@@ -1,21 +1,21 @@
 {
-  "layer":"top", "height":38, "margin-top":7, "margin-left":10, "margin-right":10,
-  "modules-left":["hyprland/workspaces","hyprland/window"],
-  "modules-center":["clock"],
-  "modules-right":["custom/record","group/resources","tray","custom/notification","group/system"],
-  "hyprland/workspaces":{"format":"{id}","persistent-workspaces":{"*":4},"on-click":"activate"},
-  "hyprland/window":{"max-length":22},
-  "clock":{"format":"{:%a  %d/%m      %H:%M}","tooltip-format":"<tt>{calendar}</tt>"},
-  "group/resources":{"orientation":"horizontal","modules":["cpu","memory","custom/temp"]},
-  "cpu":{"format":"  {usage}%","on-click":"~/.local/bin/desk open monitor"},
-  "memory":{"format":"  {percentage}%","on-click":"~/.local/bin/desk open monitor"},
-  "custom/temp":{"exec":"~/.local/bin/desk temperature","interval":6,"hide-empty-text":true},
-  "tray":{"spacing":8},
-  "custom/record":{"exec":"~/.local/bin/desk status","interval":1,"on-click":"~/.local/bin/desk stop"},
-  "custom/notification":{"format":"","on-click":"swaync-client -t","on-click-right":"swaync-client -d"},
-  "group/system":{"orientation":"horizontal","modules":["network","wireplumber","battery","custom/control"]},
+  "layer":"top","height":34,"margin-top":10,"margin-left":14,"margin-right":14,
+  "modules-left":["hyprland/workspaces"],
+  "modules-center":[],
+  "modules-right":["custom/record","custom/notification","tray","group/links","wireplumber","battery","clock","custom/control"],
+  "hyprland/workspaces":{
+    "format":"{icon}","format-icons":{"active":"●","default":"●","empty":"○","persistent":"●","urgent":"●"},
+    "persistent-workspaces":{"*":4},"on-click":"activate","disable-scroll":false,
+    "tooltip":true,"tooltips":{"default":"Workspace {id}","active":"Workspace {id}","empty":"Workspace {id}"}
+  },
+  "custom/record":{"exec":"~/.local/bin/desk status","interval":1,"hide-empty-text":true,"on-click":"~/.local/bin/desk stop"},
+  "custom/notification":{"exec":"swaync-client -c","interval":3,"format":"  {}","on-click":"swaync-client -t","on-click-right":"swaync-client -d"},
+  "tray":{"spacing":8,"icon-size":14},
+  "group/links":{"orientation":"horizontal","modules":["network","bluetooth"]},
   "network":{"format-wifi":"","tooltip-format-wifi":"{essid} · {signalStrength}%","format-ethernet":"󰈀","format-disconnected":"󰤭","on-click":"~/.local/bin/desk control"},
+  "bluetooth":{"format":"","format-disabled":"󰂲","format-off":"󰂲","format-connected":"󰂱","on-click":"~/.local/bin/desk control"},
   "wireplumber":{"format":"{icon}  {volume}%","format-icons":["","",""],"format-muted":"󰝟","on-click":"~/.local/bin/desk control","on-click-right":"~/.local/bin/desk volume mute","on-scroll-up":"~/.local/bin/desk volume up","on-scroll-down":"~/.local/bin/desk volume down"},
-  "battery":{"format":"{icon}  {capacity}%","format-charging":"  {capacity}%","format-icons":["","","","",""],"on-click":"~/.local/bin/desk control"},
-  "custom/control":{"format":"","on-click":"~/.local/bin/desk control"}
+  "battery":{"states":{"critical":15},"format":"{icon}  {capacity}%","format-charging":"  {capacity}%","format-icons":["","","","",""],"on-click":"~/.local/bin/desk control"},
+  "clock":{"format":"  {:%H:%M    %d·%m·%y}","tooltip-format":"<tt>{calendar}</tt>"},
+  "custom/control":{"format":"","tooltip-format":"Điều khiển nhanh · Super + A","on-click":"~/.local/bin/desk control"}
 }

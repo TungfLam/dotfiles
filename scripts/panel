@@ -11,7 +11,18 @@ temperature)
     esac
   done
   echo ;;
+set-profile)
+  case $2 in balanced|power-saver|performance) exec powerprofilesctl set "$2" ;; *) exit 2 ;; esac ;;
 state)
+  read -r cpu idle < <(awk '/^cpu /{printf "%.0f %.0f\n",$2+$3+$4+$5+$6+$7+$8+$9,$5+$6;exit}' /proc/stat)
+  prev=$cache/cpu
+  load=""
+  if [[ -s $prev ]] && read -r old free < "$prev" && ((cpu > old)); then
+    load=$((100-100*(idle-free)/(cpu-old)))
+  fi
+  echo "$cpu $idle" > "$prev"
+  ram=$(awk '/MemTotal:/{t=$2}/MemAvailable:/{printf "%.0f",100*(t-$2)/t}' /proc/meminfo)
+  temp=$("$0" temperature)
   sound=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
   level=$(brightnessctl -m | cut -d, -f4 | tr -d %)
   wifi=$(nmcli -t -f WIFI general)
@@ -19,15 +30,24 @@ state)
   blue=$(bt show | grep 'Powered: yes')
   battery=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)
   night=$(pgrep -u "$UID" -x hyprsunset)
-  jq -n --arg volume "$(awk '{printf "%.0f",$2*100}' <<<"$sound")" --arg sound "$sound" \
+  jq -n --arg cpu "$load" --arg ram "$ram" --arg temp "${temp##* }" \
+    --arg host "$(cat /sys/class/dmi/id/product_name 2>/dev/null || uname -n)" \
+    --arg profiles "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p')" \
+    --arg volume "$(awk '/Volume:/{printf "%.0f",$2*100}' <<<"$sound")" --arg sound "$sound" \
     --arg level "$level" --arg ssid "$ssid" --arg wifi "$wifi" --arg bt "$blue" \
     --arg profile "$(powerprofilesctl get)" --arg bat "$battery" --arg night "$night" \
     --arg dnd "$(swaync-client -D)" --arg colors "$(cat "$cache/current")" \
     --arg dark "$([[ ! -f $cache/light ]] && echo yes)" --arg dynamic "$([[ ! -f $cache/static ]] && echo yes)" \
-    '{volume:($volume|tonumber? // 0),muted:($sound|contains("MUTED")),level:($level|tonumber? // 0),
+    '{cpu:$cpu,ram:$ram,temp:$temp,host:$host,profiles:($profiles|split("\n")),volume:($volume|tonumber? // null),muted:($sound|contains("MUTED")),level:($level|tonumber? // null),
       wifi:($wifi=="enabled"),ssid:$ssid,bt:($bt!=""),profile:$profile,bat:$bat,
       night:($night!=""),dnd:($dnd=="true"),dark:($dark=="yes"),dynamic:($dynamic=="yes"),colors:($colors|split(" "))}' ;;
 devices)
+  if [[ $2 == audio ]]; then
+    wpctl status | awk '/Sinks:/{show=1;next}/Sources:|Filters:|Streams:|Video/{show=0} show && /[0-9]+\./' |
+      jq -Rn '[inputs|(. as $line | capture("(?<id>[0-9]+)[.] +(?<name>[^[]+)") | .active=($line|contains("*")))]'
+    exit
+  fi
+  set -o pipefail
   if [[ $2 == wifi ]]; then
     nmcli -t -e no -f IN-USE,SSID dev wifi list --rescan auto |
       jq -Rn '[inputs|select(length>2)|{name:.[2:],id:.[2:],active:startswith("*:")}]|unique_by(.id)'
@@ -38,6 +58,7 @@ devices)
 radio)
   if [[ $2 == wifi ]]; then nmcli radio wifi "$3"; else bt power "$3"; fi ;;
 connect)
+  set -o pipefail
   if [[ $2 == wifi ]]; then
     nmcli -w 15 dev wifi connect "$3" || exec alacritty -e nmtui
   elif [[ $3 =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then

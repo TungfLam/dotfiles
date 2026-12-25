@@ -11,3 +11,7 @@ element selected.normal, element selected.active, element selected.urgent {
     text-color: @selected-normal-foreground;
 }
 element-text, element-icon { background-color: inherit; text-color: inherit; }
+element alternate.normal, element alternate.active, element alternate.urgent {
+    background-color: @background;
+    text-color: @foreground;
+}

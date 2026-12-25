@@ -2,182 +2,224 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 
 ShellRoot {
-    PanelWindow {
+    PopupFrame {
         id: panel
-        anchors { top: true; bottom: true; left: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-        color: "transparent"
-        property string desk: Quickshell.env("HOME") + "/.local/bin/desk"
+        cardHeight: 532
         property var info: ({})
         property var devices: []
         property string page: ""
-        property bool shown: false
-        property color base: (info.colors || [])[0] || "#1e1e2e"
-        property color ink: (info.colors || [])[1] || "#cdd6f4"
-        property color accent: (info.colors || [])[2] || "#cba6f7"
-        property string icons: "JetBrainsMono Nerd Font"
-        function closePanel() { shown = false; exitTimer.start() }
-        function run(args, leave = false) {
-            Quickshell.execDetached([desk].concat(args))
-            if (leave) closePanel()
-            else refresh.restart()
+        property string errorText: ""
+        property var names: ({"wifi":"Wi-Fi","bt":"Bluetooth","profile":"Chế độ pin","audio":"Âm thanh"})
+        property var profiles: ({"performance":"Hiệu năng cao","power-saver":"Tiết kiệm pin","balanced":"Cân bằng"})
+        function run(args, leave=false) {
+            if (args[0]==="night") {
+                Quickshell.execDetached([desk,"night"])
+                refresh.restart()
+            } else if (leave) {
+                Quickshell.execDetached([desk].concat(args))
+                dismiss()
+            } else if (!action.running) {
+                errorText=""
+                action.command=[desk].concat(args)
+                action.running=true
+            }
         }
-        Component.onCompleted: shown = true
-        Timer { id: exitTimer; interval: 145; onTriggered: Qt.quit() }
-        Timer { id: refresh; interval: 350; onTriggered: { stateReader.running = true; if (panel.page) listReader.running = true } }
-        Timer { interval: 2500; running: true; repeat: true; onTriggered: stateReader.running = true }
-        Process {
-            id: stateReader
-            command: [panel.desk,"state"]
-            running: true
-            stdout: StdioCollector { onStreamFinished: { if (text.trim()) panel.info = JSON.parse(text) } }
+        function loadPage(key) {
+            errorText=""
+            page=key
+            devices=[]
+            if (key && key!=="profile" && !listReader.running) {
+                listReader.requested=key
+                listReader.running=true
+            }
         }
         Process {
-            id: listReader
+            id: action
+            onExited: (code,status) => {
+                if (code!==0) panel.errorText="Không thể thay đổi cài đặt"
+                refresh.restart()
+                panel.refreshPalette()
+            }
+        }
+        Timer { id:refresh; interval:320; onTriggered: {
+            stateReader.running=true
+            if (panel.page && panel.page!=="profile") listReader.running=true
+        } }
+        Timer { interval:2500; running:true; repeat:true; onTriggered:stateReader.running=true }
+        Process {
+            id:stateReader
+            command:[panel.desk,"state"]
+            running:true
+            stdout: StdioCollector { onStreamFinished: { if (text.trim()) panel.info=JSON.parse(text); else panel.errorText="Không đọc được trạng thái" } }
+        }
+        Process {
+            id:listReader
             property string requested
-            command: [panel.desk,"devices",requested]
-            stdout: StdioCollector { onStreamFinished: { if (text.trim() && panel.page === listReader.requested) panel.devices = JSON.parse(text) } }
+            command:[panel.desk,"devices",requested]
+            stdout: StdioCollector { onStreamFinished: {
+                if (panel.page===listReader.requested) panel.devices=JSON.parse(text || "[]")
+            } }
+            onExited: (code,status) => {
+                if (panel.page!==requested && panel.page && panel.page!=="profile") panel.loadPage(panel.page)
+                else if (code!==0) panel.errorText="Không đọc được thiết bị"
+            }
         }
-        MouseArea {
-            anchors.fill: parent
-            focus: true
-            Keys.onEscapePressed: panel.closePanel()
-            onClicked: panel.closePanel()
-        }
-        component LabelText: Text {
-            color: panel.ink; font.family: "Inter"; font.pixelSize: 14
-            textFormat: Text.PlainText; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
-        }
-        component Chip: Rectangle {
-            id: chip
-            property string glyph
-            property bool selected: false
-            signal chosen()
-            width: 38; height: 38; radius: 19
-            color: selected ? panel.accent : Qt.alpha(panel.accent, hover.containsMouse ? 0.25 : 0.11)
-            LabelText { anchors.centerIn: parent; font.family: panel.icons; font.pixelSize: 18; text: chip.glyph; color: chip.selected ? panel.base : panel.ink }
-            MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chip.chosen() }
-        }
-        Rectangle {
-            id: card
-            anchors.right: parent.right; anchors.rightMargin: 12
-            y: panel.shown ? 54 : 38
-            opacity: panel.shown ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 135 } }
-            Behavior on y { NumberAnimation { duration: 155; easing.type: Easing.OutCubic } }
-            width: 392; height: Math.min(504,panel.height-62); radius: 24
-            color: panel.base; border.color: Qt.alpha(panel.accent,0.26)
-            MouseArea { anchors.fill: parent }
-            Column {
-                x: 20; y: 18; spacing: 12
-                Row {
-                    spacing: 8
-                    LabelText { width: 214; height: 38; font.bold: true; font.pixelSize: 17
-                        text: panel.page ? (panel.page==="wifi" ? "Wi-Fi" : "Bluetooth") : "Điều khiển" + (panel.info.bat ? "   ·   "+panel.info.bat+"%" : "") }
-                    Chip { glyph: "󰹑"; onChosen: panel.run(["capture"],true) }
-                    Chip { glyph: ""; onChosen: panel.run(["lock"],true) }
-                    Chip { glyph: ""; onChosen: panel.run(["power"],true) }
-                }
+        Item {
+            parent:panel.body
+            anchors.fill:parent; anchors.margins:18
+            UiText {
+                text:panel.names[panel.page] || "Điều khiển nhanh"
+                color:panel.theme.ink; font.pixelSize:19; font.bold:true; width:parent.width-130
+            }
+            UiText {
+                y:26; width:parent.width-130; font.pixelSize:12
+                color:panel.errorText?panel.theme.red:panel.theme.muted
+                text:panel.errorText || (panel.info.host || "Hệ thống")+(panel.info.bat?"  ·  Pin "+panel.info.bat+"%":"")
+            }
+            Row {
+                anchors.right:parent.right; spacing:7; y:3
+                UiButton { tones:panel.theme; glyph:"󰹑"; tint:tones.blue; onChosen:panel.run(["capture"],true) }
+                UiButton { tones:panel.theme; glyph:""; tint:tones.gold; onChosen:panel.run(["lock"],true) }
+                UiButton { tones:panel.theme; glyph:""; tint:tones.pink; onChosen:panel.run(["power"],true) }
+            }
+            Item {
+                y:54; width:parent.width; height:parent.height-y; clip:true
                 Column {
-                    visible: panel.page === ""
-                    spacing: 10
+                    id: main
+                    width:parent.width; spacing:10
+                    x:panel.page ? -width:0
+                    Behavior on x { NumberAnimation {duration:160; easing.type:Easing.OutCubic} }
                     Repeater {
-                        model: 2
+                        model:2
                         Row {
                             id: line
                             required property int index
-                            spacing: 12
-                            Chip {
-                                glyph: line.index ? "" : panel.info.muted ? "󰝟" : ""
-                                selected: !line.index && !!panel.info.muted
-                                onChosen: panel.run(line.index ? ["night"] : ["volume","mute"])
+                            property var reading: index?panel.info.level:panel.info.volume
+                            property color tone: index?panel.theme.gold:panel.theme.pink
+                            width:main.width; spacing:8
+                            UiButton {
+                                tones:panel.theme; tint:line.tone
+                                glyph:line.index?"":panel.info.muted?"󰝟":""
+                                onChosen: panel.run(line.index?["night"]:["volume","mute"])
                             }
                             Slider {
-                                id: slider
-                                width: 234; height: 38; from: line.index ? 1 : 0; to: 100; stepSize: 1
-                                focusPolicy: Qt.NoFocus
-                                Binding on value { when: !slider.pressed; value: (line.index ? panel.info.level : panel.info.volume) || 0; restoreMode: Binding.RestoreNone }
-                                onMoved: { sender.target = Math.round(value); sender.restart() }
-                                Timer { id: sender; property int target; interval: 65; onTriggered: panel.run([line.index ? "brightness" : "volume",target+"%"]) }
-                                background: Rectangle {
-                                    x: slider.leftPadding; y: 15; width: slider.availableWidth; height: 8; radius: 4; color: Qt.alpha(panel.accent,0.16)
-                                    Rectangle { width: parent.width*slider.visualPosition; height: 8; radius: 4; color: panel.accent }
+                                id:slider
+                                enabled:line.reading!=null
+                                width:line.width-142; height:36; from:line.index?1:0; to:100; stepSize:1
+                                focusPolicy:Qt.NoFocus
+                                Binding on value { when:!slider.pressed && !send.running; value:line.reading || 0; restoreMode:Binding.RestoreNone }
+                                onMoved:{send.target=Math.round(value);send.restart()}
+                                Timer {
+                                    id:send; property int target; interval:65
+                                    onTriggered: {
+                                        if (panel.page) return
+                                        if (action.running) restart()
+                                        else panel.run([line.index?"brightness":"volume",target+"%"])
+                                    }
                                 }
-                                handle: Rectangle { width: 16; height: 16; radius: 8; color: panel.ink; y: 11; x: slider.leftPadding+slider.visualPosition*(slider.availableWidth-width) }
+                                background:Rectangle {
+                                    x:slider.leftPadding; y:14; width:slider.availableWidth; height:8; radius:4; color:panel.theme.hover
+                                    Rectangle {width:parent.width*slider.visualPosition;height:8;radius:4;color:line.tone}
+                                }
+                                handle:Rectangle { width:15;height:15;radius:8;color:panel.theme.ink;y:10;x:slider.leftPadding+slider.visualPosition*(slider.availableWidth-width) }
                             }
-                            LabelText { width: 56; height: 38; horizontalAlignment: Text.AlignRight; text: Math.round(slider.value)+"%" }
+                            UiText { width:45;height:36;horizontalAlignment:Text.AlignRight;color:panel.theme.ink;text:slider.enabled?Math.round(slider.value)+"%":"—" }
+                            UiButton { width:32; tones:panel.theme; glyph:"";visible:!line.index;onChosen:panel.loadPage("audio") }
                         }
                     }
                     Grid {
-                        columns: 2; spacing: 10
+                        columns:2; spacing:10
                         Repeater {
-                            model: [
-                                ["","Wi-Fi",panel.info.wifi ? panel.info.ssid || "Chưa kết nối" : "Tắt","wifi",panel.info.wifi],
-                                ["","Bluetooth",panel.info.bt ? "Bật" : "Tắt","bt",panel.info.bt],
-                                ["","Giao diện tối",panel.info.dark ? "Bật" : "Tắt","dark",panel.info.dark],
-                                ["󰖔","Ánh sáng đêm",panel.info.night ? "Bật" : "Tắt","night",panel.info.night],
-                                ["","Chế độ pin",panel.info.profile || "—","profile",false],
-                                ["","Không làm phiền",panel.info.dnd ? "Bật" : "Tắt","dnd",panel.info.dnd],
-                                ["","Bảng màu",panel.info.dynamic ? "Theo hình nền" : "Cố định","dynamic",panel.info.dynamic],
-                                ["","Hình nền","Waypaper","wallpaper",false]]
+                            model:[
+                                ["","Wi-Fi",panel.info.wifi?panel.info.ssid || "Chưa kết nối":"Tắt","wifi",panel.info.wifi,"blue"],
+                                ["","Bluetooth",panel.info.bt?"Đang bật":"Tắt","bt",panel.info.bt,"accent"],
+                                ["","Giao diện tối",panel.info.dark?"Đang bật":"Tắt","dark",panel.info.dark,"accent"],
+                                ["󰖔","Ánh sáng đêm",panel.info.night?"Đang bật":"Tắt","night",panel.info.night,"gold"],
+                                ["","Chế độ pin",panel.profiles[panel.info.profile] || "—","profile",false,"green"],
+                                ["","Không làm phiền",panel.info.dnd?"Đang bật":"Tắt","dnd",panel.info.dnd,"pink"],
+                                ["","Bảng màu",panel.info.dynamic?"Theo hình nền":"Cố định","dynamic",panel.info.dynamic,"pink"],
+                                ["","Hình nền","Waypaper","wallpaper",false,"blue"]]
                             Rectangle {
-                                id: tile
+                                id:tile
                                 required property var modelData
-                                property color fg: modelData[4] ? panel.base : panel.ink
-                                width: 171; height: 62; radius: 16
-                                color: modelData[4] ? panel.accent : Qt.alpha(panel.accent,hit.containsMouse ? 0.22 : 0.1)
-                                LabelText { x: 13; height: parent.height; text: tile.modelData[0]; font.family: panel.icons; font.pixelSize: 18; color: tile.fg }
-                                Column {
-                                    x: 42; y: 12; spacing: 4
-                                    LabelText { width: 125; text: tile.modelData[1]; font.pixelSize: 13; font.bold: true; color: tile.fg }
-                                    LabelText { width: 114; text: tile.modelData[2]; font.pixelSize: 12; opacity: 0.8; color: tile.fg }
-                                }
+                                property string key:modelData[3]
+                                property color tone:panel.theme[modelData[5]]
+                                property bool radio:key==="bt" || key==="wifi"
+                                width:(main.width-10)/2; height:66; radius:14
+                                color:hit.containsMouse?panel.theme.hover:modelData[4]?Qt.alpha(tone,0.13):panel.theme.surface
+                                border.color:modelData[4]?Qt.alpha(tone,0.23):"transparent"
+                                Behavior on color {ColorAnimation {duration:140}}
+                                UiText {x:13;height:parent.height;icon:true;text:tile.modelData[0];color:tile.tone}
+                                UiText {x:41;y:14;width:parent.width-(tile.radio?69:46);text:tile.modelData[1];color:panel.theme.ink;font.pixelSize:13;font.weight:Font.DemiBold}
+                                UiText {x:41;y:35;width:parent.width-(tile.radio?69:46);text:tile.modelData[2];color:panel.theme.muted;font.pixelSize:12}
+                                UiText {visible:tile.radio || tile.key==="profile";anchors.right:parent.right;anchors.rightMargin:12;height:parent.height;text:"›";font.pixelSize:20;color:panel.theme.muted}
                                 MouseArea {
-                                    id: hit; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        const key = tile.modelData[3]
-                                        if (key==="wifi" || key==="bt") {
-                                            panel.page = key; panel.devices = []; listReader.requested=key; listReader.running=true
-                                        } else panel.run([key],key==="profile" || key==="wallpaper")
+                                    id:hit;anchors.fill:parent;hoverEnabled:true;cursorShape:Qt.PointingHandCursor
+                                    onClicked: mouse => {
+                                        if (tile.radio && mouse.x<40) panel.run(["radio",tile.key,tile.modelData[4]?"off":"on"])
+                                        else if (tile.radio || tile.key==="profile") panel.loadPage(tile.key)
+                                        else panel.run([tile.key],tile.key==="wallpaper")
                                     }
                                 }
                             }
                         }
                     }
-                    LabelText { text: "Thiết bị âm thanh   ›"; color: panel.accent; height: 30; width: 352
-                        MouseArea { anchors.fill: parent; onClicked: panel.run(["audio"],true) } }
-                }
-                Column {
-                    visible: panel.page !== ""
-                    spacing: 10
+                    Rectangle {width:main.width;height:1;color:panel.theme.line}
                     Row {
-                        spacing: 12
-                        Chip { glyph: ""; onChosen: panel.page="" }
-                        Chip { glyph: ""; onChosen: listReader.running=true }
-                        LabelText { width: 164; height: 38; text: panel.page==="wifi" ? "Mạng lân cận" : "Đã ghép đôi" }
-                        Chip { glyph: ""; selected: !!(panel.page==="wifi" ? panel.info.wifi : panel.info.bt)
-                            onChosen: panel.run(["radio",panel.page,selected?"off":"on"]) }
-                    }
-                    ListView {
-                        width: 352; height: 312; clip: true; model: panel.devices
-                        delegate: LabelText {
-                            required property var modelData
-                            width: 342; height: 42
-                            color: modelData.active ? panel.accent : panel.ink
-                            text: (modelData.active ? "✓   " : "     ")+modelData.name
-                            MouseArea { anchors.fill: parent; onClicked: {
-                                const item=parent.modelData
-                                panel.run(["connect",panel.page,item.id,item.active?"disconnect":"connect"],true)
-                            } }
+                        Repeater {
+                            model:[["","CPU",panel.info.cpu?panel.info.cpu+"%":"—","blue"],["","RAM",panel.info.ram?panel.info.ram+"%":"—","accent"],["","",panel.info.temp || "—","gold"]]
+                            UiText {
+                                required property var modelData
+                                width:main.width/3; height:34; horizontalAlignment:Text.AlignHCenter
+                                font.family:"JetBrainsMono Nerd Font"; font.pixelSize:13
+                                text:modelData[0]+" "+modelData[1]+" "+modelData[2];color:panel.theme[modelData[3]]
+                                MouseArea {anchors.fill:parent;onClicked:panel.run(["open","monitor"],true)}
+                            }
                         }
                     }
-                    LabelText { text: panel.page==="wifi" ? "Cài đặt mạng   ›" : "Ghép thiết bị mới   ›"; width: 352; height: 34; color: panel.accent
-                        MouseArea { anchors.fill: parent; onClicked: panel.run([panel.page==="wifi"?"wifi":"bluetooth"],true) } }
+                }
+                Column {
+                    id: sub
+                    width:parent.width; spacing:12
+                    x:panel.page?0:width
+                    Behavior on x { NumberAnimation {duration:160;easing.type:Easing.OutCubic} }
+                    Row {
+                        spacing:10
+                        UiButton {tones:panel.theme;glyph:"";onChosen:panel.loadPage("")}
+                        UiButton {tones:panel.theme;glyph:"";visible:panel.page!=="profile";onChosen:panel.loadPage(panel.page)}
+                        UiButton {
+                            visible:panel.page==="bt" || panel.page==="wifi"
+                            tones:panel.theme;tint:tones.blue;width:108;selected:!!panel.info[panel.page]
+                            label:selected?"Đang bật":"Đã tắt"
+                            onChosen:panel.run(["radio",panel.page,selected?"off":"on"])
+                        }
+                    }
+                    ListView {
+                        width:sub.width;height:sub.parent.height-108;clip:true;spacing:5
+                        model:panel.page==="profile"?(panel.info.profiles || []).map(id=>({id:id,name:panel.profiles[id],active:panel.info.profile===id})):panel.devices
+                        UiText {anchors.centerIn:parent;visible:!parent.count;text:listReader.running?"Đang tải…":"Không có lựa chọn";color:panel.theme.muted}
+                        delegate:Rectangle {
+                            required property var modelData
+                            width:sub.width;height:46;radius:12;color:pick.containsMouse?panel.theme.hover:panel.theme.surface
+                            UiText {x:12;width:parent.width-24;height:parent.height;text:(parent.modelData.active?"✓  ":"")+parent.modelData.name;color:parent.modelData.active?panel.theme.green:panel.theme.ink}
+                            MouseArea {
+                                id:pick;anchors.fill:parent;hoverEnabled:true
+                                onClicked:{
+                                    const item=parent.modelData
+                                    if (panel.page==="profile") panel.run(["set-profile",item.id])
+                                    else if (panel.page==="audio") panel.run(["sink",item.id])
+                                    else if (panel.page==="bt" || !item.active) panel.run(["connect",panel.page,item.id,item.active?"disconnect":"connect"],true)
+                                }
+                            }
+                        }
+                    }
+                    UiButton {
+                        visible:panel.page!=="profile";width:sub.width;tones:panel.theme;tint:tones.blue
+                        label:panel.page==="audio"?"Mở Pavucontrol":panel.page==="wifi"?"Cài đặt mạng":"Ghép thiết bị mới"
+                        onChosen:panel.run([panel.page==="audio"?"mixer":panel.page==="wifi"?"wifi":"bluetooth"],true)
+                    }
                 }
             }
         }

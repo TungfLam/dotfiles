@@ -49,7 +49,12 @@ open)
   exec "$app" ;;
 launcher) exec rofi -show drun ;;
 notifications) exec swaync-client -t ;;
-clipboard) cliphist list | menu Clipboard | cliphist decode | wl-copy ;;
+clip) shift; exec python3 "$here/../lib/clipboard.py" "$@" ;;
+clipboard|control)
+  ui=Control
+  [[ $1 != clipboard ]] || ui=Clipboard
+  exec flock -n -o "${XDG_RUNTIME_DIR:-$cache}/hybrid-$ui.lock" qs -p "$HOME/.config/quickshell/$ui.qml" ;;
+palette) cat "$cache/theme.json" ;;
 lock) exec hyprlock ;;
 power)
   choice=$(printf '%s\n' 'Khóa' 'Ngủ' 'Đăng xuất' 'Khởi động lại' 'Tắt máy' | menu Nguồn)
@@ -69,6 +74,8 @@ bluetooth) exec blueman-manager ;;
 wallpaper) exec waypaper ;;
 dnd) exec swaync-client -d ;; 
 profile) powerprofilesctl set "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p' | menu Pin)" ;;
+mixer) exec pavucontrol ;;
+sink) [[ $2 =~ ^[0-9]+$ ]] || exit 2; exec wpctl set-default "$2" ;;
 audio)
   node=$(wpctl status | awk '/Sinks:|Sources:/{show=1;next}/Devices:|Filters:|Streams:|Video/{show=0} show && /[0-9]+\./' | menu Audio)
   [[ $node =~ ([0-9]+)\. ]] && wpctl set-default "${BASH_REMATCH[1]}" ;;
@@ -83,9 +90,9 @@ volume)
   esac
   value=$(LC_ALL=C wpctl get-volume "$sink" | awk '/MUTED/{print "Tắt tiếng";next}{printf "%.0f%%",$2*100}')
   swayosd-client --custom-message "Âm lượng  $value" || notify-send -t 900 "Âm lượng  $value" ;;
-state|devices|radio|connect|temperature) exec "$here/panel" "$@" ;;
+state|devices|radio|connect|temperature|set-profile) exec "$here/panel" "$@" ;;
 brightness) exec brightnessctl -n 1 set "$2" ;;
-control) exec qs -p "$HOME/.config/quickshell/Control.qml" ;;
+
 status)
   if recording; then
     elapsed=$(( $(date +%s)-started ))
