@@ -62,7 +62,7 @@ Quickshell hiển thị vùng chọn, kích thước và các nút Chụp, Quay,
 | Ổ đĩa và tự động mount | udisks2, gvfs, thunar-volman |
 | Tiện ích | wl-clipboard, cliphist, xdg-user-dirs, xdg-utils, libnotify, jq |
 
-Người dùng tự cài Btop và Neovim khi cần. Giữ mặc định cho GTK, Qt, icon và con trỏ. Tạm bỏ keyring và các tiện ích tùy chọn khác.
+Người dùng tự cài Btop và Neovim khi cần. Dùng Adwaita cho GTK, tích hợp GTK3 cho Qt và giữ mặc định cho icon, con trỏ. Tạm bỏ keyring và các tiện ích tùy chọn khác.
 
 ## Chạy lần đầu trên Arch
 
@@ -86,7 +86,15 @@ Cấu hình đang dùng được chuyển vào `~/.local/state/hybrid/backup-…
 Từ bản clone Git có upstream chạy `./update.sh`. Script chỉ pull fast-forward, kiểm tra, liên kết file mới, tạo lại màu và yêu cầu nạp lại Hyprland và SwayNC trong phiên đang chạy. Git thay đổi file liên kết ngay khi pull. Kiểm tra trước khi push từ máy chính bằng `./tests/check.sh`. Khi đổi danh sách gói, chạy lại `./install.sh --packages`. Khi đổi autostart hoặc dịch vụ nền, đăng xuất rồi đăng nhập lại.
 
 - Super + Return mở terminal mới, Super + Q đóng cửa sổ, Alt + Tab quay lại cửa sổ trước. Kiểm tra lỗi bằng `hyprctl configerrors`.
-- Super + A mở bảng nút nhanh. Wi-Fi dùng nmtui, Bluetooth dùng Blueman, chọn thiết bị âm thanh và cấu hình pin qua Rofi. Chưa có danh sách thiết bị trực tiếp trong QML.
+- Super + A mở bảng nút nhanh. Chọn mạng Wi-Fi và thiết bị Bluetooth đã ghép đôi ngay trong bảng. Dùng nmtui khi cần nhập mật khẩu và Blueman để ghép mới. Chọn thiết bị âm thanh và cấu hình pin qua Rofi.
 - Super + Shift + S mở giao diện chọn vùng. Kiểm tra chụp, quay và dừng quay trên từng màn hình. Khi cần dùng Slurp trực tiếp chạy `~/.local/bin/desk shot` hoặc `~/.local/bin/desk record`.
-- Matugen hiện cấp màu cho Waybar, Rofi, Alacritty và Control Center. Các thành phần khác còn dùng màu cố định hoặc mặc định. Hypridle mặc định khóa sau 5 phút. Kiểm tra Super + L và mở khóa trước khi thử suspend.
+- Matugen hiện cấp màu cho Waybar, Rofi, Alacritty, SwayNC và Control Center. Các thành phần khác còn dùng màu cố định hoặc mặc định. Hypridle mặc định khóa sau 5 phút. Kiểm tra Super + L và mở khóa trước khi thử suspend.
 - `config/hypr/hosts/default.lua` chọn chế độ màn hình ưu tiên, scale 1. Chưa ép 144 Hz hay chọn GPU riêng.
+
+## Kiểm tra bản nâng cấp
+
+Sau khi nhận mã mới, chạy `./tests/check.sh && ./install.sh --apply` rồi đăng xuất và vào lại Hyprland để Qt và SwayNC nhận thiết lập mới. File GTK3 settings.ini cũ được sao lưu khi cài. Script chủ đề đặt cả font, giao diện GTK và ưu tiên sáng/tối qua GSettings của tài khoản. Một số ứng dụng có theme riêng cần mở lại hoặc tự chọn chế độ theo hệ thống.
+
+- Super + A mở bảng nhanh. Nhấn biểu tượng loa để tắt tiếng. Mở Wi-Fi hoặc Bluetooth để xem danh sách, dùng nút nguồn trong trang đó để bật/tắt radio.
+- Waybar hiển thị nhiệt độ khi có cảm biến coretemp, k10temp hoặc zenpower. Cuộn trên loa để điều chỉnh, nhấn phải để tắt tiếng.
+- Nếu phím âm lượng không phản hồi, chạy `wpctl get-volume @DEFAULT_AUDIO_SINK@`, `~/.local/bin/desk volume up` rồi đọc lại âm lượng. Nếu có thay đổi, kiểm tra `hyprctl binds | grep XF86Audio` và thử phím kèm Fn. Nếu không có thiết bị mặc định, kiểm tra `wpctl status` và `systemctl --user status pipewire wireplumber pipewire-pulse`.

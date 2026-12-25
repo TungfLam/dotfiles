@@ -1,3 +1,4 @@
+hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
 require("hosts.default")
 hl.env("XMODIFIERS", "@im=fcitx")
 hl.config({

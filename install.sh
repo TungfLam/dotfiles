@@ -11,7 +11,8 @@ case $mode in
 esac
 backup="$HOME/.local/state/hybrid/backup-$(date +%Y%m%d-%H%M%S)-$$"
 link() {
-  local src="$PWD/$1" dst="$HOME/$2"
+  local src="$1" dst="$HOME/$2"
+  [[ $src == /* ]] || src="$PWD/$1"
   [[ $(readlink "$dst" || :) != "$src" ]] || return 0
   printf '%s -> %s\n' "$dst" "$src"
   [[ $mode == --apply ]] || return 0
@@ -35,6 +36,7 @@ while IFS= read -r -d '' file; do
   esac
   link "$file" ".${file}"
 done < <(find config -type f -print0)
+link "$HOME/.cache/hybrid/gtk.ini" .config/gtk-3.0/settings.ini
 if [[ $mode == --apply ]]; then
   mkdir -p "$HOME/Pictures/Wallpapers"
   "$PWD/scripts/desk" theme

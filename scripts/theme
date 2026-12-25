@@ -18,3 +18,12 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
   gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" || :
   pkill -USR2 -u "$UID" -x waybar || :
 fi
+gtk=Adwaita
+prefer=0
+if [[ $mode == dark ]]; then gtk=Adwaita-dark; prefer=1; fi
+printf '[Settings]\ngtk-theme-name=%s\ngtk-application-prefer-dark-theme=%s\ngtk-font-name=Inter 10\n' "$gtk" "$prefer" > gtk.ini
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || :
+  gsettings set org.gnome.desktop.interface font-name "Inter 10" || :
+  swaync-client -rs >/dev/null 2>&1 || :
+fi

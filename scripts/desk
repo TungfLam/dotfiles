@@ -15,6 +15,7 @@ toggle() {
 }
 case ${1:-} in
 start)
+  "$here/desk" theme &
   dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || :
   systemctl --user start hyprpolkitagent.service &
   for cmd in waybar swaync swayosd-server hypridle awww-daemon; do "$cmd" & done
@@ -64,7 +65,18 @@ profile) powerprofilesctl set "$(powerprofilesctl list | sed -nE 's/^.*(performa
 audio)
   node=$(wpctl status | awk '/Sinks:|Sources:/{show=1;next}/Devices:|Filters:|Streams:|Video/{show=0} show && /[0-9]+\./' | menu Audio)
   [[ $node =~ ([0-9]+)\. ]] && wpctl set-default "${BASH_REMATCH[1]}" ;;
-volume) exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ "$2" ;;
+volume)
+  sink=@DEFAULT_AUDIO_SINK@
+  case "$2" in
+    mute) wpctl set-mute "$sink" toggle ;;
+    down) wpctl set-volume "$sink" 5%- ;;
+    up) wpctl set-volume -l 1 "$sink" 5%+; wpctl set-mute "$sink" 0 ;;
+    *) [[ $2 =~ ^([0-9]{1,2}|100)%$ ]] || exit 2
+       wpctl set-volume "$sink" "$2"; wpctl set-mute "$sink" 0; exit ;;
+  esac
+  value=$(LC_ALL=C wpctl get-volume "$sink" | awk '/MUTED/{print "Tắt tiếng";next}{printf "%.0f%%",$2*100}')
+  swayosd-client --custom-message "Âm lượng  $value" || notify-send -t 900 "Âm lượng  $value" ;;
+state|devices|radio|connect|temperature) exec "$here/panel" "$@" ;;
 brightness) exec brightnessctl -n 1 set "$2" ;;
 control) exec qs -p "$HOME/.config/quickshell/Control.qml" ;;
 status)

@@ -49,4 +49,27 @@ PY
   wait "$job"
   [[ ! -e $tmp/hybrid-rec ]]
 fi
+grep -qx 'gtk-theme-name=Adwaita-dark' "$HOME/.config/gtk-3.0/settings.ini"
+scripts/desk dark
+grep -qx 'gtk-theme-name=Adwaita' "$HOME/.config/gtk-3.0/settings.ini"
+scripts/desk dark
+cat > "$tmp/bin/wpctl" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$HOME/actions"
+if [[ $1 == get-volume ]]; then echo 'Volume: 0.43 [MUTED]'; fi
+STUB
+chmod +x "$tmp/bin/wpctl"
+ln -s /usr/bin/false "$tmp/bin/swayosd-client"
+for action in up down mute 72%; do scripts/desk volume "$action"; done
+grep -Fxq 'set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+' "$HOME/actions"
+grep -Fxq 'set-volume @DEFAULT_AUDIO_SINK@ 5%-' "$HOME/actions"
+grep -Fxq 'set-mute @DEFAULT_AUDIO_SINK@ toggle' "$HOME/actions"
+grep -Fxq 'set-volume @DEFAULT_AUDIO_SINK@ 72%' "$HOME/actions"
+printf '#!/bin/bash\necho "BAT,backlight,20,40%%,50"\n' > "$tmp/bin/brightnessctl"
+printf '#!/bin/bash\necho "*:Home:Test"\n' > "$tmp/bin/nmcli"
+printf '#!/bin/bash\necho "Powered: yes"\n' > "$tmp/bin/bluetoothctl"
+chmod +x "$tmp"/bin/{bluetoothctl,nmcli,brightnessctl}
+for cmd in powerprofilesctl swaync-client; do ln -s /usr/bin/false "$tmp/bin/$cmd"; done
+scripts/desk state | jq -e '.volume==43 and .muted and .level==40 and .bt and .dark' >/dev/null
+scripts/desk devices wifi | jq -e '.[0].name=="Home:Test" and .[0].active' >/dev/null
 echo OK

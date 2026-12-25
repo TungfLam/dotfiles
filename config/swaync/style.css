@@ -1,0 +1,11 @@
+@import url("file:///etc/xdg/swaync/style.css");
+@import url("../../.cache/hybrid/colors.css");
+.control-center, .notification-background .notification {
+  background: @base; color: @ink; border: 1px solid alpha(@accent,0.4);
+  border-radius: 18px; padding: 10px; font-family: Inter;
+}
+.notification-content, .notification-default-action { background: transparent; }
+.notification-content .summary, .widget-title { color: @accent; }
+.notification-content .body, .notification-content .time { color: @ink; }
+.control-center button, .notification-action { background: alpha(@accent,0.14); color: @ink; border-radius: 10px; }
+.control-center button:hover, .notification-action:hover { background: @accent; color: @base; }

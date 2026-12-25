@@ -20,11 +20,13 @@ hl.bind("SUPER + mouse_down", d.focus({workspace="e+1"}))
 hl.bind("SUPER + mouse_up", d.focus({workspace="e-1"}))
 hl.bind("SUPER + mouse:272", d.window.drag(), {mouse=true})
 hl.bind("SUPER + mouse:273", d.window.resize(), {mouse=true})
-for key, cmd in pairs({
-    AudioRaiseVolume="--output-volume raise", AudioLowerVolume="--output-volume lower",
-    AudioMute="--output-volume mute-toggle", MonBrightnessUp="--brightness raise",
-    MonBrightnessDown="--brightness lower"
+for key, action in pairs({
+    AudioRaiseVolume="up", AudioLowerVolume="down", AudioMute="mute"
 }) do
-    hl.bind("XF86"..key, d.exec_cmd("swayosd-client "..cmd), {repeating=key~="AudioMute"})
+    hl.bind("XF86"..key, d.exec_cmd("$HOME/.local/bin/desk volume "..action),
+        {locked=true, repeating=action~="mute"})
+end
+for key, action in pairs({MonBrightnessUp="raise", MonBrightnessDown="lower"}) do
+    hl.bind("XF86"..key, d.exec_cmd("swayosd-client --brightness "..action), {repeating=true})
 end
 hl.bind("ALT + Tab", d.focus({last=true}))

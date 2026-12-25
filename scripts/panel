@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -u
+export LC_ALL=C
+bt() { timeout 3 bluetoothctl "$@"; }
+case $1 in
+temperature)
+  for sensor in /sys/class/hwmon/hwmon*; do
+    case $(cat "$sensor/name" 2>/dev/null) in
+      coretemp|k10temp|zenpower)
+        if read -r t < "$sensor/temp1_input"; then echo "  $((t/1000))°"; exit; fi ;;
+    esac
+  done
+  echo ;;
+state)
+  sound=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
+  level=$(brightnessctl -m | cut -d, -f4 | tr -d %)
+  wifi=$(nmcli -t -f WIFI general)
+  ssid=$(nmcli -t -e no -f IN-USE,SSID dev wifi list --rescan no | sed -n 's/^\*://p' | head -1)
+  blue=$(bt show | grep 'Powered: yes')
+  battery=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)
+  night=$(pgrep -u "$UID" -x hyprsunset)
+  jq -n --arg volume "$(awk '{printf "%.0f",$2*100}' <<<"$sound")" --arg sound "$sound" \
+    --arg level "$level" --arg ssid "$ssid" --arg wifi "$wifi" --arg bt "$blue" \
+    --arg profile "$(powerprofilesctl get)" --arg bat "$battery" --arg night "$night" \
+    --arg dnd "$(swaync-client -D)" --arg colors "$(cat "$cache/current")" \
+    --arg dark "$([[ ! -f $cache/light ]] && echo yes)" --arg dynamic "$([[ ! -f $cache/static ]] && echo yes)" \
+    '{volume:($volume|tonumber? // 0),muted:($sound|contains("MUTED")),level:($level|tonumber? // 0),
+      wifi:($wifi=="enabled"),ssid:$ssid,bt:($bt!=""),profile:$profile,bat:$bat,
+      night:($night!=""),dnd:($dnd=="true"),dark:($dark=="yes"),dynamic:($dynamic=="yes"),colors:($colors|split(" "))}' ;;
+devices)
+  if [[ $2 == wifi ]]; then
+    nmcli -t -e no -f IN-USE,SSID dev wifi list --rescan auto |
+      jq -Rn '[inputs|select(length>2)|{name:.[2:],id:.[2:],active:startswith("*:")}]|unique_by(.id)'
+  else
+    connected=$(bt devices Connected)
+    bt devices Paired | jq -Rn --arg active "$connected" '[inputs|select(startswith("Device "))|split(" ")|{id:.[1],name:(.[2:]|join(" ")),active:(.[1] as $mac|$active|contains($mac))}]'
+  fi ;;
+radio)
+  if [[ $2 == wifi ]]; then nmcli radio wifi "$3"; else bt power "$3"; fi ;;
+connect)
+  if [[ $2 == wifi ]]; then
+    nmcli -w 15 dev wifi connect "$3" || exec alacritty -e nmtui
+  elif [[ $3 =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+    timeout 15 bluetoothctl "$4" "$3" || notify-send Bluetooth 'Không thể thay đổi kết nối'
+  fi ;;
+esac
