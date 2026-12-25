@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+export cache="$HOME/.cache/hybrid"
+mkdir -p "$cache"
+run=${XDG_RUNTIME_DIR:-$cache}/hybrid-rec
+recording() {
+  [[ -f $run ]] && read -r pid started < "$run" &&
+    [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/comm ]] && [[ $(cat "/proc/$pid/comm") == wf-recorder ]]
+}
+menu() { rofi -dmenu -i -p "$1" -no-custom; }
+toggle() {
+  if [[ -f $cache/$1 ]]; then rm "$cache/$1"; else touch "$cache/$1"; fi
+  exec "$here/desk" theme
+}
+case ${1:-} in
+start)
+  dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || :
+  systemctl --user start hyprpolkitagent.service &
+  for cmd in waybar swaync swayosd-server hypridle awww-daemon; do "$cmd" & done
+  mkdir -p "$HOME/Pictures/Wallpapers"
+  (sleep 1; waypaper --restore) &
+  fcitx5 -d &
+  thunar --daemon &
+  wl-paste --type text --watch cliphist store &
+  wl-paste --type image --watch cliphist store &
+  wait ;;
+open)
+  case "$2" in
+    terminal) app=alacritty; re='^Alacritty$' ;;
+    browser) app=firefox; re='^firefox$' ;;
+    editor) app=code; re='^code(-oss)?$' ;;
+    files) app=thunar; re='^thunar$' ;;
+    monitor) app=missioncenter; re='missioncenter' ;;
+    *) exit 2 ;;
+  esac
+  addr=$(hyprctl -j clients | jq -r --arg re "$re" '[.[]|select(.class|test($re;"i"))]|sort_by(.focusHistoryID)|.[0].address // empty')
+  if [[ $addr =~ ^0x[0-9a-fA-F]+$ ]]; then
+    exec hyprctl dispatch "hl.dsp.focus({window='address:$addr'})"
+  fi
+  exec "$app" ;;
+launcher) exec rofi -show drun ;;
+notifications) exec swaync-client -t ;;
+clipboard) cliphist list | menu Clipboard | cliphist decode | wl-copy ;;
+lock) exec hyprlock ;;
+power)
+  choice=$(printf '%s\n' 'Khóa' 'Ngủ' 'Đăng xuất' 'Khởi động lại' 'Tắt máy' | menu Nguồn)
+  case "$choice" in
+    Khóa) exec hyprlock ;;
+    Ngủ) exec systemctl suspend ;;
+    'Đăng xuất') exec hyprctl dispatch 'hl.dsp.exit()' ;;
+    'Khởi động lại') exec systemctl reboot ;;
+    'Tắt máy') exec systemctl poweroff ;;
+  esac ;;
+theme) shift; exec "$here/theme" "$@" ;;
+dark) toggle light ;;
+dynamic) toggle static ;;
+night) pkill -u "$UID" -x hyprsunset || exec hyprsunset -t 4000 ;;
+wifi) exec alacritty -e nmtui ;;
+bluetooth) exec blueman-manager ;;
+wallpaper) exec waypaper ;;
+dnd) exec swaync-client -d ;; 
+profile) powerprofilesctl set "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p' | menu Pin)" ;;
+audio)
+  node=$(wpctl status | awk '/Sinks:|Sources:/{show=1;next}/Devices:|Filters:|Streams:|Video/{show=0} show && /[0-9]+\./' | menu Audio)
+  [[ $node =~ ([0-9]+)\. ]] && wpctl set-default "${BASH_REMATCH[1]}" ;;
+volume) exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ "$2" ;;
+brightness) exec brightnessctl -n 1 set "$2" ;;
+control) exec qs -p "$HOME/.config/quickshell/Control.qml" ;;
+status)
+  if recording; then
+    elapsed=$(( $(date +%s)-started ))
+    printf '● REC %02d:%02d\n' "$((elapsed/60))" "$((elapsed%60))"
+  fi ;;
+stop) if recording; then kill -INT "$pid"; fi ;;
+capture)
+  if recording; then kill -INT "$pid"; exit; fi
+  exec qs -p "$HOME/.config/quickshell/Capture.qml" ;;
+shot|record)
+  geometry=${2:-}
+  if [[ -z $geometry ]]; then geometry=$(slurp); fi
+  [[ $geometry =~ ^-?[0-9]+,-?[0-9]+\ [1-9][0-9]*x[1-9][0-9]*$ ]] || exit 2
+  sleep 0.2
+  stamp=$(date +%F_%H-%M-%S_%N)
+  if [[ $1 == shot ]]; then
+    file="$HOME/Pictures/Screenshots/$stamp.png"
+    mkdir -p "$(dirname "$file")"
+    grim -g "$geometry" "$file"
+    wl-copy --type image/png < "$file"
+  else
+    exec 9>"$run.lock"
+    flock -n 9 || exit 1
+    file="$HOME/Videos/Recordings/$stamp.mp4"
+    mkdir -p "$(dirname "$file")"
+    wf-recorder -g "$geometry" -f "$file" &
+    pid=$!
+    trap 'rm -f "$run"' EXIT
+    echo "$pid $(date +%s)" > "$run"
+    wait "$pid"
+  fi
+  notify-send 'Đã lưu' "$file" ;;
+*) exit 2 ;;
+esac

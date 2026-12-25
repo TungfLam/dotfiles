@@ -1,0 +1,92 @@
+# Dotfiles Hyprland
+
+Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản đầu đã có cấu hình và script triển khai. Chưa kiểm thử trong phiên Hyprland thật.
+
+## Desktop Hybrid
+
+| Thành phần | Lựa chọn |
+|---|---|
+| Phiên đăng nhập | SDDM, Hyprland, XWayland, chuyển cửa sổ bằng Hyprland |
+| Thanh trạng thái | Waybar hiển thị workspace, cửa sổ, tài nguyên, khay hệ thống, đồng hồ và trạng thái quay |
+| Giao diện tương tác | Quickshell (QML) cho Control Center và giao diện chụp/quay |
+| Menu | Rofi mở ứng dụng, lịch sử Cliphist và menu nguồn |
+| Thông báo | SwayNC quản lý thông báo và lịch sử, SwayOSD hiển thị âm lượng và độ sáng |
+| Khóa và nghỉ | Hyprlock, Hypridle |
+| Hình nền | Waypaper + Awww |
+| Font | Inter cho giao diện, JetBrainsMono Nerd Font cho terminal, Noto Color Emoji |
+
+Nhấn cụm trạng thái bên phải Waybar để mở Control Center. Đặt Wi-Fi, Bluetooth, âm lượng, chọn thiết bị âm thanh, độ sáng, pin, chế độ nguồn, Dark Style, Night Light, Không làm phiền, hình nền, chụp màn hình và menu nguồn ở đây.
+
+Mặc định dùng màu động và Dark Style. Khi đổi hình nền, Matugen cập nhật mọi thành phần có template. Dự kiến tích hợp Hyprland, Waybar, Quickshell, Rofi, SwayNC, SwayOSD, Hyprlock, Alacritty và Zathura. Dùng Catppuccin Mocha khi chọn màu cố định hoặc khi tạo màu động thất bại. Cho phép đổi sáng/tối và bật tắt Hyprsunset độc lập.
+
+## Phím tắt
+
+| Phím | Hành động |
+|---|---|
+| Super + 1 / 2 / 3 | Alacritty / Firefox / VS Code |
+| Super + E | Thunar |
+| Super + D | Rofi mở ứng dụng |
+| Super + V | Lịch sử clipboard |
+| Super + A | Control Center |
+| Super + N | Trung tâm thông báo |
+| Super + L | Khóa màn hình |
+| Super + Esc | Menu nguồn |
+| Super + Shift + S | Chọn vùng để chụp hoặc quay, dừng nếu đang quay |
+| Ctrl + Shift + Esc | Mission Center |
+| Super + Ctrl + số | Chuyển workspace |
+| Super + Ctrl + Shift + số | Đưa cửa sổ sang workspace |
+| Super + cuộn chuột | Workspace trước hoặc sau |
+
+Phím mở ứng dụng đưa cửa sổ đang chạy lên trước, chỉ mở mới khi chưa chạy. Chạy Yazi bằng lệnh `yazi` trong terminal.
+
+## Chụp và quay
+
+Quickshell hiển thị vùng chọn, kích thước và các nút Chụp, Quay, Hủy trên cùng giao diện. Ẩn lớp giao diện trước khi ghi hình. Dùng Slurp làm phương án chọn vùng dự phòng.
+
+- Grim lưu ảnh vào `~/Pictures/Screenshots/` và sao chép vào clipboard bằng wl-clipboard.
+- wf-recorder lưu video vào `~/Videos/Recordings/`. Waybar hiển thị REC và thời lượng, nhấn vào để dừng.
+- Gửi thông báo hoàn thành qua SwayNC.
+
+## Ứng dụng và dịch vụ
+
+| Nhu cầu | Lựa chọn |
+|---|---|
+| Tệp và tài liệu | Thunar, Yazi, Loupe, MPV, Zathura + zathura-pdf-mupdf, File Roller |
+| Làm việc | Firefox, VS Code, Alacritty, Zsh, Mission Center |
+| Âm thanh | pipewire, pipewire-pulse, pipewire-alsa, wireplumber, điều khiển bằng wpctl |
+| Kết nối | NetworkManager, BlueZ, bluez-utils, Blueman |
+| Laptop | brightnessctl, power-profiles-daemon, UPower, Hyprsunset |
+| Xác thực | hyprpolkitagent |
+| Tích hợp desktop | xdg-desktop-portal, xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk, xorg-xwayland |
+| Tiếng Việt | fcitx5, fcitx5-unikey, fcitx5-configtool, fcitx5-gtk, fcitx5-qt |
+| Ổ đĩa và tự động mount | udisks2, gvfs, thunar-volman |
+| Tiện ích | wl-clipboard, cliphist, xdg-user-dirs, xdg-utils, libnotify, jq |
+
+Người dùng tự cài Btop và Neovim khi cần. Giữ mặc định cho GTK, Qt, icon và con trỏ. Tạm bỏ keyring và các tiện ích tùy chọn khác.
+
+## Chạy lần đầu trên Arch
+
+Dùng tài khoản thường với thư mục cấu hình mặc định `~/.config`. Giữ thư mục dự án ở vị trí cố định vì các liên kết dùng đường dẫn tuyệt đối. Chạy trong thư mục dự án.
+
+```bash
+./install.sh                 # Xem trước, không ghi file
+./install.sh --packages      # Cập nhật Arch và cài gói bằng pacman
+./tests/check.sh
+./install.sh --apply         # Liên kết cấu hình và tạo màu ban đầu
+```
+
+Cài riêng Waypaper và VS Code Microsoft nếu chưa có. Với máy đã có yay, xem lại PKGBUILD khi chạy `yay -S --needed waypaper visual-studio-code-bin`. Script không tự chạy AUR helper. Kiểm tra lệnh `waypaper` và `code` trước khi dùng.
+
+Nếu chưa có dịch vụ mạng, Bluetooth hay quản lý điện năng khác, bật các dịch vụ tương ứng bằng `sudo systemctl enable --now NetworkManager bluetooth power-profiles-daemon`. Nếu chưa dùng trình đăng nhập khác, bật SDDM cho lần khởi động kế tiếp bằng `sudo systemctl enable sddm`. Các lệnh này không chạy tự động để tránh thay đổi dịch vụ hiện có. Chọn phiên Hyprland khi đăng nhập. Alacritty chạy Zsh riêng, không thay login shell.
+
+Cấu hình đang dùng được chuyển vào `~/.local/state/hybrid/backup-…` theo đúng đường dẫn tương đối. Muốn khôi phục một file, gỡ liên kết vừa tạo rồi chuyển bản sao về chỗ cũ. Waypaper và Fcitx5 chỉ nhận file mẫu lần đầu nếu chưa có cấu hình. Nếu đã có, đối chiếu `config/waypaper/config.ini` và `config/fcitx5/profile` để thêm hook đổi màu và Unikey. Đặt ảnh trong `~/Pictures/Wallpapers`, chọn ảnh ở Control Center. Bật tự gắn ổ trong Thunar → Preferences → Advanced → Volume Management nếu cần.
+
+## Cập nhật và kiểm tra
+
+Từ bản clone Git có upstream chạy `./update.sh`. Script chỉ pull fast-forward, kiểm tra, liên kết file mới, tạo lại màu và yêu cầu nạp lại Hyprland và SwayNC trong phiên đang chạy. Git thay đổi file liên kết ngay khi pull. Kiểm tra trước khi push từ máy chính bằng `./tests/check.sh`. Khi đổi danh sách gói, chạy lại `./install.sh --packages`. Khi đổi autostart hoặc dịch vụ nền, đăng xuất rồi đăng nhập lại.
+
+- Super + Return mở terminal mới, Super + Q đóng cửa sổ, Alt + Tab quay lại cửa sổ trước. Kiểm tra lỗi bằng `hyprctl configerrors`.
+- Super + A mở bảng nút nhanh. Wi-Fi dùng nmtui, Bluetooth dùng Blueman, chọn thiết bị âm thanh và cấu hình pin qua Rofi. Chưa có danh sách thiết bị trực tiếp trong QML.
+- Super + Shift + S mở giao diện chọn vùng. Kiểm tra chụp, quay và dừng quay trên từng màn hình. Khi cần dùng Slurp trực tiếp chạy `~/.local/bin/desk shot` hoặc `~/.local/bin/desk record`.
+- Matugen hiện cấp màu cho Waybar, Rofi, Alacritty và Control Center. Các thành phần khác còn dùng màu cố định hoặc mặc định. Hypridle mặc định khóa sau 5 phút. Kiểm tra Super + L và mở khóa trước khi thử suspend.
+- `config/hypr/hosts/default.lua` chọn chế độ màn hình ưu tiên, scale 1. Chưa ép 144 Hz hay chọn GPU riêng.

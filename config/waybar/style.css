@@ -1,0 +1,9 @@
+@import url("../../.cache/hybrid/colors.css");
+* { font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; }
+window#waybar { background: @base; color: @ink; border-radius: 13px; }
+#workspaces button { color: @ink; padding: 0 9px; border-radius: 11px; }
+#workspaces button.active, #system { background: @accent; color: @base; border-radius: 11px; }
+#system { margin: 4px; }
+#clock, #custom-notification { color: @accent; }
+#custom-record { color: #f38ba8; }
+#window, #cpu, #memory, #tray, #custom-notification, #network, #wireplumber, #battery, #custom-control { padding: 0 7px; }

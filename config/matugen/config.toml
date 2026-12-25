@@ -1,0 +1,3 @@
+[templates.hybrid]
+input_path = "~/.config/matugen/palette.txt"
+output_path = "~/.cache/hybrid/palette"

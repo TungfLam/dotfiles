@@ -1,0 +1,6 @@
+configuration { font: "Inter 12"; show-icons: true; }
+@theme "default"
+@import "~/.cache/hybrid/colors.rasi"
+window { width: 38%; border: 1px; border-radius: 18px; padding: 16px; }
+element { padding: 8px; border-radius: 8px; }
+listview { lines: 8; }

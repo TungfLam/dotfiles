@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -eu
+cd "$cache"
+if [[ -n ${1:-} ]]; then printf '%s' "$1" > wallpaper; fi
+mode=dark
+[[ ! -f light ]] || mode=light
+base='#1e1e2e' ink='#cdd6f4' accent='#cba6f7'
+if [[ $mode == light ]]; then base='#eff1f5' ink='#4c4f69' accent='#8839ef'; fi
+if [[ ! -f static && -s wallpaper ]] && matugen image "$(cat wallpaper)" -m "$mode" &&
+   [[ -s palette ]] && grep -Eq '^#[[:xdigit:]]{6}( #[[:xdigit:]]{6}){2}$' palette; then
+  read -r base ink accent < palette
+fi
+printf '%s %s %s\n' "$base" "$ink" "$accent" > current
+printf '@define-color base %s;\n@define-color ink %s;\n@define-color accent %s;\n' "$base" "$ink" "$accent" > colors.css
+printf '[colors.primary]\nbackground="%s"\nforeground="%s"\n[colors.cursor]\ncursor="%s"\n' "$base" "$ink" "$accent" > colors.toml
+printf '* { background: %s; foreground: %s; selected-normal-background: %s; selected-normal-foreground: %s; }\n' "$base" "$ink" "$accent" "$base" > colors.rasi
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" || :
+  pkill -USR2 -u "$UID" -x waybar || :
+fi

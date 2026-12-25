@@ -1,0 +1,7 @@
+hyprland waybar quickshell rofi swaync swayosd awww matugen hyprlock hypridle hyprsunset sddm
+alacritty thunar yazi firefox loupe mpv zathura zathura-pdf-mupdf file-roller mission-center zsh
+grim slurp wf-recorder wl-clipboard cliphist
+pipewire pipewire-pulse pipewire-alsa wireplumber networkmanager bluez bluez-utils blueman brightnessctl power-profiles-daemon upower
+hyprpolkitagent xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk xorg-xwayland
+fcitx5 fcitx5-unikey fcitx5-configtool fcitx5-gtk fcitx5-qt
+udisks2 gvfs thunar-volman xdg-user-dirs xdg-utils libnotify lua jq inter-font ttf-jetbrains-mono-nerd noto-fonts-emoji
