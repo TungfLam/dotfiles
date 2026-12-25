@@ -72,4 +72,11 @@ chmod +x "$tmp"/bin/{bluetoothctl,nmcli,brightnessctl}
 for cmd in powerprofilesctl swaync-client; do ln -s /usr/bin/false "$tmp/bin/$cmd"; done
 scripts/desk state | jq -e '.volume==43 and .muted and .level==40 and .bt and .dark' >/dev/null
 scripts/desk devices wifi | jq -e '.[0].name=="Home:Test" and .[0].active' >/dev/null
+mkdir -p "$tmp/incomplete"
+cp install.sh "$tmp/incomplete/"
+if "$tmp/incomplete/install.sh" --apply >"$tmp/log" 2>&1; then exit 1; fi
+grep -q 'config/hypr/hyprland.lua' "$tmp/log"
+ln -sfn "$tmp/missing" "$HOME/.config/hypr/hyprland.lua"
+./install.sh --apply >/dev/null
+[[ $HOME/.config/hypr/hyprland.lua -ef config/hypr/hyprland.lua ]]
 echo OK

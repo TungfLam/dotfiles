@@ -6,8 +6,6 @@ git pull --ff-only
 ./tests/check.sh
 ./install.sh --apply
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  hyprctl reload
-  hyprctl configerrors
   swaync-client -R || :
   swaync-client -rs || :
 fi

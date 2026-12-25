@@ -9,6 +9,13 @@ case $mode in
   --dry-run|--apply) ;;
   *) echo 'install.sh [--dry-run|--packages|--apply]' >&2; exit 2 ;;
 esac
+required=(config/hypr/{hyprland.lua,keys.lua,hosts/default.lua})
+for file in "${required[@]}"; do
+  if [[ ! -f $file || ! -r $file || ! -s $file ]]; then
+    echo "Thiếu hoặc không đọc được $PWD/$file. Kiểm tra bản dotfiles trước khi áp dụng." >&2
+    exit 1
+  fi
+done
 backup="$HOME/.local/state/hybrid/backup-$(date +%Y%m%d-%H%M%S)-$$"
 link() {
   local src="$1" dst="$HOME/$2"
@@ -38,6 +45,21 @@ while IFS= read -r -d '' file; do
 done < <(find config -type f -print0)
 link "$HOME/.cache/hybrid/gtk.ini" .config/gtk-3.0/settings.ini
 if [[ $mode == --apply ]]; then
+  for file in "${required[@]}"; do
+    dst="$HOME/.$file"
+    if [[ ! -r $dst || ! -s $dst || ! $dst -ef $file ]]; then
+      echo "Không thể xác minh $dst. Giữ nguyên phiên Hyprland." >&2
+      exit 1
+    fi
+  done
   mkdir -p "$HOME/Pictures/Wallpapers"
   "$PWD/scripts/desk" theme
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    hyprctl reload
+    errors=$(hyprctl configerrors)
+    if [[ -n $errors ]]; then
+      printf '%s\n' "$errors" >&2
+      exit 1
+    fi
+  fi
 fi
