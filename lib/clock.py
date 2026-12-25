@@ -1,11 +1,26 @@
-"""Read one tty-clock frame in an isolated pseudo terminal for Hyprlock."""
+"""Read tty-clock from a private PTY. Optionally publish frames for one lock session."""
 import os
+from pathlib import Path
 import pty
 import select
+import signal
 import subprocess
+import sys
 import time
 
-def frame():
+
+def digits(screen):
+    rows = ["".join("█" if screen.buffer[y][x].bg=="magenta" else " " for x in range(80))
+            for y in range(24)]
+    rows = [row for row in rows if "█" in row]
+    if not rows:
+        return ""
+    start = min(row.index("█") for row in rows)
+    end = max(row.rindex("█") for row in rows) + 1
+    return "\n".join(row[start:end] for row in rows)
+
+
+def render(path=None):
     import pyte
     screen = pyte.Screen(80,24)
     stream = pyte.ByteStream(screen)
@@ -14,20 +29,41 @@ def frame():
         with subprocess.Popen(["tty-clock","-sc","-C","5"], stdin=slave, stdout=slave,
                               stderr=slave, env=dict(os.environ, TERM="xterm-256color")) as clock:
             try:
-                deadline = time.monotonic()+0.35
-                while time.monotonic()<deadline and select.select([master],[],[],0.05)[0]:
-                    stream.feed(os.read(master,8192))
+                while clock.poll() is None:
+                    if not select.select([master],[],[],2 if path else .35)[0]:
+                        break
+                    # Wait for ncurses to finish all strokes of this frame.
+                    while True:
+                        stream.feed(os.read(master,8192))
+                        if not select.select([master],[],[],.025)[0]:
+                            break
+                    frame = digits(screen)
+                    if not path:
+                        return frame
+                    if frame:
+                        tmp = path.with_suffix(".tmp")
+                        tmp.write_text(frame)
+                        tmp.replace(path)
             finally:
                 clock.kill()
     finally:
         os.close(master)
         os.close(slave)
-    rows = ["".join("█" if screen.buffer[y][x].bg=="magenta" else " " for x in range(80))
-            for y in range(24)]
-    return "\n".join(row for row in rows if "█" in row)
 
-try:
-    output = frame()
-except (ImportError, OSError):
-    output = ""
-print(output or time.strftime("%H:%M:%S"))
+
+if __name__ == "__main__":
+    path = Path(sys.argv[1]) if len(sys.argv)>1 else None
+    if path:
+        def stop(*_):
+            raise SystemExit()
+        signal.signal(signal.SIGTERM,stop)
+    try:
+        output = render(path)
+    except (ImportError, OSError):
+        output = None
+    finally:
+        if path:
+            path.unlink(missing_ok=True)
+            path.with_suffix(".tmp").unlink(missing_ok=True)
+    if not path:
+        print(output or time.strftime("%H:%M:%S"))

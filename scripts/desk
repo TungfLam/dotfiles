@@ -13,15 +13,29 @@ toggle() {
   if [[ -f $cache/$1 ]]; then rm "$cache/$1"; else touch "$cache/$1"; fi
   exec "$here/desk" theme
 }
+shell="$HOME/.config/quickshell/shell.qml"
+shell_lock="${XDG_RUNTIME_DIR:-$cache}/hybrid-shell-${HYPRLAND_INSTANCE_SIGNATURE:-default}.lock"
+launch_shell() {
+  flock -n -o "$shell_lock" qs -p "$shell" </dev/null &
+}
 case ${1:-} in
-overview) exec qs -p "$HOME/.config/quickshell/Overview.qml" ;;
-hide|move|tile|float|workspace|left|right|focus|overview-data|watch) exec python3 "$here/../lib/windows.py" "$@" ;;
+shell) launch_shell; wait ;;
+overview|control)
+  if qs ipc -p "$shell" call hybrid "$1" 2>/dev/null; then exit; fi
+  launch_shell
+  for i in {1..30}; do
+    sleep .1
+    if qs ipc -p "$shell" call hybrid "$1" 2>/dev/null; then exit; fi
+  done
+  echo 'Hybrid shell IPC unavailable' >&2; exit 1 ;;
+hide|move-to|move|tile|float|workspace|left|right|focus|overview-data|watch) exec python3 "$here/../lib/windows.py" "$@" ;;
 clock) exec python3 "$here/../lib/clock.py" ;;
 shutdown)
-  choice=$(printf 'Hủy\nTắt máy\n' | menu 'Xác nhận tắt máy')
-  if [[ $choice == 'Tắt máy' ]]; then exec systemctl poweroff; fi ;;
+  choice=$(printf 'Cancel\nPower off\n' | menu 'Confirm power off')
+  if [[ $choice == 'Power off' ]]; then exec systemctl poweroff; fi ;;
 start)
   "$here/desk" watch &
+  launch_shell
   "$here/desk" theme &
   dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || :
   systemctl --user start hyprpolkitagent.service &
@@ -35,35 +49,44 @@ start)
   wait ;;
 open)
   case "$2" in
-    terminal) app=alacritty; re='^Alacritty$' ;;
-    browser) app=firefox; re='^firefox$' ;;
-    editor) app=code; re='^code(-oss)?$' ;;
-    files) app=thunar; re='^thunar$' ;;
-    monitor) app=missioncenter; re='missioncenter' ;;
+    terminal) exec alacritty ;;
+    browser) exec firefox --new-window about:newtab ;;
+    editor) exec code --new-window ;;
+    files) exec thunar "$HOME" ;;
+    monitor) exec missioncenter ;;
     *) exit 2 ;;
-  esac
-  addr=$(hyprctl -j clients | jq -r --arg re "$re" '[.[]|select(.class|test($re;"i"))]|sort_by(.focusHistoryID)|.[0].address // empty')
-  if [[ $addr =~ ^0x[0-9a-fA-F]+$ ]]; then
-    exec "$here/desk" focus "$addr"
-  fi
-  exec "$app" ;;
+  esac ;;
 launcher) exec rofi -show drun ;;
 notifications) exec swaync-client -t ;;
 clip) shift; exec python3 "$here/../lib/clipboard.py" "$@" ;;
-clipboard|control)
-  ui=Control
-  [[ $1 != clipboard ]] || ui=Clipboard
-  exec flock -n -o "${XDG_RUNTIME_DIR:-$cache}/hybrid-$ui.lock" qs -p "$HOME/.config/quickshell/$ui.qml" ;;
+clipboard)
+  exec flock -n -o "${XDG_RUNTIME_DIR:-$cache}/hybrid-Clipboard.lock" qs -p "$HOME/.config/quickshell/clipboard/Clipboard.qml" ;;
+sensors) exec python3 "$here/../lib/sensors.py" ;;
 palette) cat "$cache/theme.json" ;;
-lock) exec hyprlock ;;
+lock)
+  # Lock immediately even if the optional clock helper cannot start.
+  if ! clock_dir=$(mktemp -d "${XDG_RUNTIME_DIR:-$cache}/hybrid-clock.XXXXXXXX"); then
+    exec hyprlock
+  fi
+  export HYBRID_CLOCK="$clock_dir/frame"
+  python3 "$here/../lib/clock.py" "$HYBRID_CLOCK" &
+  helper=$!
+  cleanup_clock() {
+    kill "$helper" 2>/dev/null || :
+    wait "$helper" || :
+    rm -f "$HYBRID_CLOCK" "$clock_dir/frame.tmp"
+    rmdir "$clock_dir" || :
+  }
+  trap cleanup_clock EXIT
+  hyprlock ;;
 power)
-  choice=$(printf '%s\n' 'Khóa' 'Ngủ' 'Đăng xuất' 'Khởi động lại' 'Tắt máy' | menu Nguồn)
+  choice=$(printf '%s\n' 'Lock' 'Suspend' 'Log out' 'Restart' 'Power off' | menu Power)
   case "$choice" in
-    Khóa) exec hyprlock ;;
-    Ngủ) exec systemctl suspend ;;
-    'Đăng xuất') exec hyprctl dispatch 'hl.dsp.exit()' ;;
-    'Khởi động lại') exec systemctl reboot ;;
-    'Tắt máy') exec systemctl poweroff ;;
+    Lock) exec "$here/desk" lock ;;
+    Suspend) exec systemctl suspend ;;
+    'Log out') exec hyprctl dispatch 'hl.dsp.exit()' ;;
+    'Restart') exec systemctl reboot ;;
+    'Power off') exec systemctl poweroff ;;
   esac ;;
 theme) shift; exec "$here/theme" "$@" ;;
 dark) toggle light ;;
@@ -73,7 +96,7 @@ wifi) exec alacritty -e nmtui ;;
 bluetooth) exec blueman-manager ;;
 wallpaper) exec waypaper ;;
 dnd) exec swaync-client -d ;; 
-profile) powerprofilesctl set "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p' | menu Pin)" ;;
+profile) powerprofilesctl set "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p' | menu Profile)" ;;
 mixer) exec pavucontrol ;;
 sink) [[ $2 =~ ^[0-9]+$ ]] || exit 2; exec wpctl set-default "$2" ;;
 audio)
@@ -88,9 +111,9 @@ volume)
     *) [[ $2 =~ ^([0-9]{1,2}|100)%$ ]] || exit 2
        wpctl set-volume "$sink" "$2"; wpctl set-mute "$sink" 0; exit ;;
   esac
-  value=$(LC_ALL=C wpctl get-volume "$sink" | awk '/MUTED/{print "Tắt tiếng";next}{printf "%.0f%%",$2*100}')
-  swayosd-client --custom-message "Âm lượng  $value" || notify-send -t 900 "Âm lượng  $value" ;;
-state|devices|radio|connect|temperature|set-profile) exec "$here/panel" "$@" ;;
+  value=$(LC_ALL=C wpctl get-volume "$sink" | awk '/MUTED/{print "Muted";next}{printf "%.0f%%",$2*100}')
+  swayosd-client --custom-message "Volume  $value" || notify-send -t 900 "Volume  $value" ;;
+settings|state|devices|radio|connect|temperature|set-profile) exec "$here/panel" "$@" ;;
 brightness) exec brightnessctl -n 1 set "$2" ;;
 
 status)
@@ -101,7 +124,7 @@ status)
 stop) if recording; then kill -INT "$pid"; fi ;;
 capture)
   if recording; then kill -INT "$pid"; exit; fi
-  exec qs -p "$HOME/.config/quickshell/Capture.qml" ;;
+  exec qs -p "$HOME/.config/quickshell/capture/Capture.qml" ;;
 shot|record)
   geometry=${2:-}
   if [[ -z $geometry ]]; then geometry=$(slurp); fi
@@ -124,6 +147,6 @@ shot|record)
     echo "$pid $(date +%s)" > "$run"
     wait "$pid"
   fi
-  notify-send 'Đã lưu' "$file" ;;
+  notify-send 'Saved' "$file" ;;
 *) exit 2 ;;
 esac

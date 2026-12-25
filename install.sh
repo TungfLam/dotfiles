@@ -38,6 +38,14 @@ link() {
   fi
   ln -sT "$src" "$dst"
 }
+# Retire only symlinks created by the previous flat Quickshell layout.
+for name in Clipboard Capture Control Overview PopupFrame UiButton UiText; do
+  old=".config/quickshell/$name.qml"
+  if [[ $(readlink "$HOME/$old" || :) == "$PWD/${old#.}" && ! -e ${old#.} ]]; then
+    echo "Retire: $old"
+    if [[ $mode == --apply ]]; then unlink "$HOME/$old"; fi
+  fi
+done
 link scripts/desk .local/bin/desk
 while IFS= read -r -d '' file; do
   case $file in
@@ -62,6 +70,7 @@ if [[ $mode == --apply ]]; then
   mkdir -p "$HOME/Pictures/Wallpapers"
   "$PWD/scripts/desk" theme
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    "$PWD/scripts/desk" shell >/dev/null 2>&1 &
     hyprctl reload
     errors=$(hyprctl configerrors)
     if [[ -n $errors ]]; then

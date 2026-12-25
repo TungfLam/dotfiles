@@ -1,6 +1,6 @@
 # Dotfiles Hyprland
 
-Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản đầu đã có cấu hình và script triển khai. Chưa kiểm thử trong phiên Hyprland thật.
+Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V3 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
 
 ## Desktop Hybrid
 
@@ -44,7 +44,7 @@ Mặc định dùng màu động và Dark Style. Khi đổi hình nền, Matugen
 | Super + Ctrl + Shift + số | Đưa cửa sổ sang workspace |
 | Super + cuộn chuột | Workspace trước hoặc sau |
 
-Phím mở ứng dụng đưa cửa sổ đang chạy lên trước, chỉ mở mới khi chưa chạy. Chạy Yazi bằng lệnh `yazi` trong terminal.
+Super + 1 / 2 / 4 / E luôn gửi yêu cầu mở mới. Ứng dụng chỉ cho phép một cửa sổ vẫn có thể dùng lại cửa sổ cũ. Chạy Yazi bằng lệnh `yazi` trong terminal.
 
 ## Chụp và quay
 
@@ -93,7 +93,7 @@ Cấu hình đang dùng được chuyển vào `~/.local/state/hybrid/backup-…
 Từ bản clone Git có upstream chạy `./update.sh`. Script chỉ pull fast-forward, kiểm tra, liên kết file mới, tạo lại màu và yêu cầu nạp lại Hyprland và SwayNC trong phiên đang chạy. Git thay đổi file liên kết ngay khi pull. Kiểm tra trước khi push từ máy chính bằng `./tests/check.sh`. Khi đổi danh sách gói, chạy lại `./install.sh --packages`. Khi đổi autostart hoặc dịch vụ nền, đăng xuất rồi đăng nhập lại.
 
 - Super + Return mở terminal mới, Super + W đóng cửa sổ, Alt + Tab quay lại cửa sổ trước. Kiểm tra lỗi bằng `hyprctl configerrors`.
-- Super + A mở bảng nút nhanh. Chọn mạng Wi-Fi và thiết bị Bluetooth đã ghép đôi ngay trong bảng. Dùng nmtui khi cần nhập mật khẩu và Blueman để ghép mới. Chọn thiết bị âm thanh và chế độ pin trực tiếp trong bảng.
+- Super + A mở bảng nút nhanh. Chọn mạng Wi-Fi và thiết bị Bluetooth đã ghép đôi ngay trong bảng. Nhập mật khẩu Wi-Fi cá nhân ngay trong bảng. Nút nâng cao mở nmtui, nút ghép đôi mới mở Blueman. Chọn thiết bị âm thanh và chế độ pin trực tiếp trong bảng.
 - Super + Shift + S mở giao diện chọn vùng. Kiểm tra chụp, quay và dừng quay trên từng màn hình. Khi cần dùng Slurp trực tiếp chạy `~/.local/bin/desk shot` hoặc `~/.local/bin/desk record`.
 - Matugen hiện cấp màu cho Waybar, Rofi, Alacritty, SwayNC, Clipboard và Control Center. Các thành phần khác còn dùng màu cố định hoặc mặc định. Hypridle mặc định khóa sau 5 phút. Kiểm tra Super + L và mở khóa trước khi thử suspend.
 - `config/hypr/hosts/default.lua` chọn chế độ màn hình ưu tiên, scale 1. Chưa ép 144 Hz hay chọn GPU riêng.
@@ -102,7 +102,7 @@ Từ bản clone Git có upstream chạy `./update.sh`. Script chỉ pull fast-f
 
 Sau khi nhận mã mới, chạy `./tests/check.sh && ./install.sh --apply` rồi đăng xuất và vào lại Hyprland để Qt và SwayNC nhận thiết lập mới. File GTK3 settings.ini cũ được sao lưu khi cài. Script chủ đề đặt cả font, giao diện GTK và ưu tiên sáng/tối qua GSettings của tài khoản. Một số ứng dụng có theme riêng cần mở lại hoặc tự chọn chế độ theo hệ thống.
 
-- Super + A mở bảng nhanh. Nhấn biểu tượng loa để tắt tiếng. Mở Wi-Fi hoặc Bluetooth để xem danh sách, dùng nút nguồn trong trang đó để bật/tắt radio.
+- Super + A mở bảng nhanh. Nhấn biểu tượng loa để tắt tiếng. Nhấn phần chính của ô Wi-Fi hoặc Bluetooth để bật tắt, mũi tên để xem danh sách.
 - Waybar hiển thị nhiệt độ khi có cảm biến coretemp, k10temp hoặc zenpower. Cuộn trên loa để điều chỉnh, nhấn phải để tắt tiếng.
 - Nếu phím âm lượng không phản hồi, chạy `wpctl get-volume @DEFAULT_AUDIO_SINK@`, `~/.local/bin/desk volume up` rồi đọc lại âm lượng. Nếu có thay đổi, kiểm tra `hyprctl binds | grep XF86Audio` và thử phím kèm Fn. Nếu không có thiết bị mặc định, kiểm tra `wpctl status` và `systemctl --user status pipewire wireplumber pipewire-pulse`.
 
@@ -112,15 +112,42 @@ Chạy `./install.sh --packages` để thêm Pavucontrol, Btop, Cava, Nyancat, P
 
 Workspace mới mặc định xếp ô. Chế độ nổi cho phép di chuyển tự do bằng Super + kéo chuột trái. Kéo viền hoặc góc để đổi kích thước ở cả hai chế độ. Cửa sổ toàn màn hình được bỏ qua khi đổi chế độ. Trạng thái lưu theo phiên, không tạo thanh tiêu đề kiểu GNOME. Overview dùng ảnh xem trước nếu compositor hỗ trợ, tên ứng dụng và tiêu đề nếu không có ảnh. Super + Space không ghi đè phím riêng đã cấu hình bên trong Fcitx5.
 
-Hyprlock luôn hiện ô nhập mật khẩu. Lệnh `~/.local/bin/desk clock` đọc một khung hình của `tty-clock -sc -C 5` trong terminal ảo mỗi giây. Nếu thiếu pyte hoặc tty-clock, đồng hồ hiển thị HH:MM:SS.
+Hyprlock luôn hiện ô nhập mật khẩu trống. Khi khóa bằng Super + L, menu nguồn hoặc Hypridle, một tiến trình `tty-clock -sc -C 5` chạy suốt phiên khóa. Python và pyte đọc các chữ số vào thư mục tạm của phiên. Nếu thiếu các gói này hoặc gọi thẳng `hyprlock`, đồng hồ dùng HH:MM:SS. Lệnh `~/.local/bin/desk clock` in một khung để kiểm tra.
 
-## Minimal Pastel
+## Hybrid V3
 
-Với máy đã cài bản trước, sau khi đồng bộ hãy chạy `sudo pacman -Syu --needed python-pillow`, sau đó `./tests/check.sh && ./install.sh --apply`. Đóng các popup cũ và mở lại. Waybar nhận SIGUSR2 để nạp lại cấu hình. Không cần xóa lịch sử Cliphist.
+Cấu hình dùng Quickshell 0.3.2 với Networking, Bluetooth, UPower và PipeWire. Trên máy đã cài bản trước, sau khi mã mới có trên nhánh upstream, chạy trong thư mục dotfiles của máy Arch.
 
-- **Super + V** mở Clipboard. Ctrl + 1/2/3 lọc tất cả, chữ (kể cả liên kết) hoặc ảnh. Tìm kiếm theo bản xem trước. Dùng ↑/↓ và Enter hoặc nhấn chuột để sao chép. Shift + Delete hoặc nút thùng rác xóa ngay mục tương ứng khỏi lịch sử. Esc đóng bảng. Ảnh thu nhỏ được tạo trong bộ nhớ cho các dòng hiển thị, ảnh trên 32 megapixel dùng biểu tượng thay thế.
-- **Super + A** hoặc nút máy bay giấy mở bảng điều khiển. Nhấn icon Wi-Fi/Bluetooth để bật tắt, phần chữ để mở danh sách. Mũi tên cạnh âm lượng mở danh sách đầu ra và Pavucontrol. Nhấn CPU, RAM hoặc nhiệt độ để mở Mission Center. Dấu — chỉ dữ liệu chưa có.
-- **Waybar** dùng chấm hồng cho workspace hiện tại và chấm rỗng cho workspace trống. Đồng hồ ở phải. Super + D và Super + Esc vẫn dùng Rofi.
-- **Kiểm tra trên Arch** ở 1366×768 và 1920×1080. Thử đổi sáng/tối, màu cố định/động, kiểm tra độ tương phản, tiêu đề dài, thumbnail, chọn rồi dán dữ liệu nhiều dòng, hủy bằng Esc và nhấn nhanh lặp lại phím mở bảng. Kiểm tra `~/.local/bin/desk state` nếu thanh trượt không cập nhật.
+```bash
+sudo pacman -Syu --needed quickshell python-pillow python-pyte
+./update.sh
+hyprctl configerrors
+```
 
-Ảnh dựng bằng Qt với dữ liệu mẫu trên màn hình 1366×768 — [Điều khiển nhanh](previews/Control.png) · [Clipboard](previews/Clipboard.png).
+Nếu vừa giải nén bản mới vào thư mục riêng, dùng `./tests/check.sh && ./install.sh --apply` thay cho `./update.sh`. Giữ nguyên đường dẫn thư mục sau khi cài. Lần chuyển sang V3 nên đăng xuất rồi vào lại để thay tiến trình theo dõi cửa sổ và Hypridle. Các thay đổi giao diện về sau không cần khởi động lại máy. Dùng `~/.local/bin/desk settings` để kiểm tra dữ liệu phụ của bảng. Nếu cần xem lỗi Quickshell khi tiến trình chưa chạy, chạy `~/.local/bin/desk shell` trong terminal.
+
+### Overview
+
+Nhấn Super rồi thả. Rê chuột lên hình workspace, dùng phím mũi tên hoặc cuộn để chọn. Viền tím là đích, vạch dài là workspace thực. Nhấn Super lần nữa hoặc Enter để vào đích, nhấn Esc để hủy. Nhấn thẳng vào một workspace để vào ngay.
+
+Kéo cửa sổ ở hàng dưới lên một workspace hoặc dấu +. Khi thành công, bảng tiếp tục mở tại đích và cửa sổ ẩn hiện lại. Thả ngoài vùng đích để hủy. Nhấn vào cửa sổ để chuyển đến nó. Biểu tượng mắt gạch chéo đánh dấu cửa sổ ẩn. Khi không lấy được khung hình, bảng dùng biểu tượng hoặc tên ứng dụng.
+
+### Quick Settings và Waybar
+
+Super + A mở hoặc đóng bảng đang chạy nền. Nút mũi tên cạnh âm lượng, Wi-Fi, Bluetooth và Power Mode mở lựa chọn ngay dưới hàng. Nhấn loa để tắt tiếng. Nhập mật khẩu Wi-Fi cá nhân rồi nhấn Enter. Các tùy chọn nâng cao, ghép đôi thiết bị mới và Waypaper dùng ứng dụng riêng.
+
+Đồng hồ ở giữa. CPU, RAM, lưu lượng tải xuống và tải lên cập nhật mỗi giây. Nhiệt độ CPU và từng GPU xuất hiện khi có cảm biến hwmon đọc được. Rê chuột lên cụm nhiệt độ để xem tải GPU nếu driver xuất `gpu_busy_percent`. GPU đang ngủ được bỏ qua để tiết kiệm pin.
+
+### Clipboard
+
+Super + V mở lịch sử. Ctrl + 1/2/3 lọc tất cả, chữ và liên kết hoặc ảnh. Tìm theo bản xem trước. Nhấn vào dòng hoặc dùng ↑/↓ và Enter để sao chép. Esc đóng bảng. Ảnh thu nhỏ được tạo trong bộ nhớ cho các dòng hiển thị.
+
+Nút ghim giữ nguyên dữ liệu, kể cả ảnh và văn bản nhiều dòng. Ghim mới nhất đứng đầu. Sao chép lại giữ nguyên thứ tự. Bỏ ghim xóa bản riêng, giữ bản trong Cliphist nếu còn. Thùng rác hoặc Shift + Delete xóa mục thường ngay. Với mục ghim, nhấn lần hai trong 4 giây để xóa cả ghim lẫn bản trùng trong lịch sử.
+
+**Dữ liệu ghim không mã hóa** nằm trong `$XDG_DATA_HOME/hybrid/clipboard/pins.sqlite3`, mặc định ở `~/.local/share/hybrid/clipboard/`. Chỉ tài khoản hiện tại có quyền đọc ghi theo quyền tệp thông thường. Xóa lịch sử Cliphist hay khởi động lại vẫn giữ ghim. Tránh ghim mật khẩu và khóa truy cập.
+
+### Kiểm thử và ảnh mẫu
+
+Chạy `python3 tests/render.py /tmp/hybrid-ui` với Qt 6 để dựng thử ở 1366×768 và 1920×1080. Các ảnh dưới đây dùng dữ liệu mẫu và chế độ dự phòng khi không có khung hình Wayland. Xem thêm [quy trình thiết kế và nguồn tham khảo](skills/hyprland-desktop-design/SKILL.md).
+
+[Overview](previews/Overview.png) · [Quick Settings](previews/Control.png) · [Wi-Fi](previews/Wifi.png) · [Clipboard](previews/Clipboard.png)

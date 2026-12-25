@@ -4,20 +4,26 @@ cd "$(dirname "$0")/.."
 for file in *.sh scripts/* tests/*.sh; do bash -n "$file"; done
 for file in config/hypr/*.lua config/hypr/hosts/*.lua; do luac -p "$file"; done
 jq empty config/waybar/config.jsonc
-if command -v qmlformat >/dev/null; then
-  for file in config/quickshell/*.qml; do qmlformat "$file" >/dev/null; done
+formatter=/usr/lib/qt6/bin/qmlformat
+if [[ -x $formatter ]]; then
+  for file in config/quickshell/*.qml config/quickshell/*/*.qml; do "$formatter" "$file" >/dev/null; done
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-export HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp"
+export HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp" XDG_DATA_HOME="$tmp/data"
 unset HYPRLAND_INSTANCE_SIGNATURE
 mkdir -p "$tmp/bin" "$HOME/.config/hypr"
 export PATH="$tmp/bin:$PATH"
+mkdir -p "$HOME/.config/quickshell"
+ln -s "$PWD/config/quickshell/Overview.qml" "$HOME/.config/quickshell/Overview.qml"
+echo custom > "$HOME/.config/quickshell/Control.qml"
 echo original > "$HOME/.config/hypr/hyprland.lua"
 ./install.sh >/dev/null
-[[ ! -e $HOME/.local ]]
+[[ ! -e $HOME/.local && -L $HOME/.config/quickshell/Overview.qml ]]
 ./install.sh --apply >/dev/null
 ./install.sh --apply >/dev/null
+[[ ! -L $HOME/.config/quickshell/Overview.qml ]]
+grep -qx custom "$HOME/.config/quickshell/Control.qml"
 grep -qx original "$HOME"/.local/state/hybrid/backup-*/.config/hypr/hyprland.lua
 [[ -L $HOME/.config/hypr/hyprland.lua && ! -L $HOME/.config/fcitx5/profile ]]
 grep -q cba6f7 "$HOME/.cache/hybrid/current"
@@ -81,5 +87,28 @@ ln -sfn "$tmp/missing" "$HOME/.config/hypr/hyprland.lua"
 [[ $HOME/.config/hypr/hyprland.lua -ef config/hypr/hyprland.lua ]]
 python3 tests/windows.py
 python3 tests/ui.py
+cat > "$tmp/bin/hyprlock" <<'STUB'
+#!/bin/bash
+echo "$HYBRID_CLOCK" > "$HOME/clock-path"
+STUB
+chmod +x "$tmp/bin/hyprlock"
+scripts/desk lock
+[[ -s $HOME/clock-path && ! -d $(dirname "$(cat "$HOME/clock-path")") ]]
+for app in alacritty firefox code thunar qs; do
+  printf '#!/bin/bash\necho "${0##*/} $*" >> "$HOME/launches"\n' > "$tmp/bin/$app"
+  chmod +x "$tmp/bin/$app"
+done
+for app in terminal browser editor files; do
+  scripts/desk open "$app"
+  scripts/desk open "$app"
+done
+[[ $(grep -c '^alacritty ' "$HOME/launches") == 2 ]]
+[[ $(grep -c '^firefox --new-window ' "$HOME/launches") == 2 ]]
+[[ $(grep -c '^code --new-window' "$HOME/launches") == 2 ]]
+[[ $(grep -c "^thunar $HOME" "$HOME/launches") == 2 ]]
+scripts/desk control
+scripts/desk control
+[[ $(grep -c 'call hybrid control$' "$HOME/launches") == 2 ]]
+[[ -L $HOME/.config/quickshell/shell.qml && -L $HOME/.config/quickshell/overview/WindowPreview.qml ]]
 scripts/desk clock | grep -E "█|[0-9]{2}:[0-9]{2}:[0-9]{2}" >/dev/null
 echo OK

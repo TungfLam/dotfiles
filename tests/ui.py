@@ -1,4 +1,6 @@
 import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import base64
 import runpy
 import subprocess
@@ -18,7 +20,7 @@ preview = 'Xin chào <b> & $(false)\t123'
 lines = [f'{i}\t{preview}' for i in range(1,999)]
 lines += ['999\thttps://example.com/', '1000\t[[ binary data 107 KiB png 860x894 ]]']
 data = '\n'.join(lines).encode()
-with patch('subprocess.run') as cmd:
+with TemporaryDirectory() as empty, patch.dict("os.environ",XDG_DATA_HOME=empty), patch('subprocess.run') as cmd:
     cmd.return_value.stdout = data
     items = operate('list')
     assert len(items)==1000 and cmd.call_count==1
@@ -57,3 +59,68 @@ else:
         png=base64.b64decode(operate('thumb','1000').split(',')[1])
         with Image.open(io.BytesIO(png)) as thumb:
             assert thumb.width<=144 and thumb.height<=96
+
+# Re-open the database on every operation, just like the separate CLI processes.
+with TemporaryDirectory() as folder, patch.dict("os.environ",XDG_DATA_HOME=folder):
+    clips = {"1":b"Same preview\nfull", "2":b"Same preview\nother", "3":b"https://test.com"}
+    def clip(action, data=None):
+        if action == "list":
+            return b"\n".join(k.encode()+b"\t"+v.split(b"\n")[0] for k,v in clips.items())
+        key = data.strip().decode()
+        if action=="decode":
+            return clips[key]
+        if action=="delete":
+            return clips.pop(key)
+        raise AssertionError(action)
+
+    with patch.dict(operate.__globals__,clip=clip):
+        for key in ("1","3","1"):
+            operate("pin",key)
+        assert [i["key"] for i in operate("list")] == ["p2","p1","2"]
+        db = Path(folder)/"hybrid/clipboard/pins.sqlite3"
+        assert db.stat().st_mode&0o777 == 0o600 and db.parent.stat().st_mode&0o777 == 0o700
+        operate("unpin","p2")
+        assert "3" in clips
+        operate("delete","p1")
+        assert set(clips)=={"2","3"}
+        operate("pin","2")
+        original=clips["2"]
+        clips.clear()
+        assert [i["key"] for i in operate("list")] == ["p3"]
+        with patch("subprocess.run") as cmd:
+            operate("copy","p3")
+            assert cmd.call_args.kwargs["input"]==original
+        operate("unpin","p3")
+        assert not operate("list")
+        if "Image" in globals():
+            clips["4"]=buf.getvalue()
+            def pictures(action,data=None):
+                return b"4\t[[ binary data 107 KiB png 860x894 ]]" if action=="list" else clip(action,data)
+            with patch.dict(operate.__globals__,clip=pictures):
+                operate("pin","4")
+            clips.clear()
+            assert operate("thumb","p4").startswith("data:image/png")
+            with patch("subprocess.run") as cmd:
+                operate("copy","p4")
+                assert cmd.call_args.kwargs["input"]==buf.getvalue()
+                assert "image/png" in cmd.call_args.args[0]
+
+sample = runpy.run_path("lib/sensors.py")["sample"]
+with TemporaryDirectory() as folder:
+    root = Path(folder)
+    def sensor(path,name,temp):
+        path.mkdir(parents=True)
+        (path/"name").write_text(name)
+        (path/"temp1_input").write_text(temp)
+    assert sample(root)["text"]==""
+    sensor(root/"hwmon/hwmon9","coretemp","51000")
+    gpu=root/"drm/card2/device"
+    sensor(gpu/"hwmon/hwmon4","amdgpu","64000")
+    (gpu/"gpu_busy_percent").write_text("41")
+    sensor(root/"drm/card1/device/hwmon/hwmon7","i915","45000")
+    result=sample(root)
+    assert all(i in result["text"] for i in ("51°","GPU1 45°","GPU2 64°"))
+    assert "41%" in result["tooltip"]
+    (gpu/"power").mkdir()
+    (gpu/"power/runtime_status").write_text("suspended")
+    assert "64°" not in sample(root)["text"] and "asleep" in sample(root)["tooltip"]

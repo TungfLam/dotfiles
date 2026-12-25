@@ -23,3 +23,9 @@ window#waybar { background: @bar; color: @ink; border-radius: 9px; }
 #custom-control:hover { background: @accent; }
 tooltip { background: @base; border: 1px solid @line; border-radius: 10px; }
 tooltip label { color: @ink; }
+#meter, #network.rate { background: @surface; margin: 5px 4px; border-radius: 6px; padding: 0 9px; }
+#cpu { color: @blue; padding-right: 12px; }
+#memory { color: @accent; }
+#custom-thermal { color: @gold; margin-left: 10px; }
+#network.rate { color: @green; min-width: 146px; }
+#clock { font-size: 16px; font-weight: 700; background: transparent; }

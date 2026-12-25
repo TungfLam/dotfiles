@@ -1,4 +1,5 @@
 import QtQuick
+
 Text {
     property bool icon: false
     font.family: icon ? "JetBrainsMono Nerd Font" : "Inter"

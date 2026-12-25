@@ -13,6 +13,15 @@ temperature)
   echo ;;
 set-profile)
   case $2 in balanced|power-saver|performance) exec powerprofilesctl set "$2" ;; *) exit 2 ;; esac ;;
+settings)
+  jq -n --arg level "$(brightnessctl -m | cut -d, -f4 | tr -d %)" \
+    --arg host "$(cat /sys/class/dmi/id/product_name 2>/dev/null || uname -n)" \
+    --arg profiles "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p')" \
+    --arg profile "$(powerprofilesctl get)" --arg night "$(pgrep -u "$UID" -x hyprsunset)" \
+    --arg dnd "$(swaync-client -D)" --arg dark "$([[ ! -f $cache/light ]] && echo yes)" \
+    --arg dynamic "$([[ ! -f $cache/static ]] && echo yes)" \
+    '{host:$host,profiles:($profiles|split("\n")),profile:$profile,night:($night!=""),
+      dnd:($dnd=="true"),dark:($dark=="yes"),dynamic:($dynamic=="yes"),level:($level|tonumber? // null)}' ;;
 state)
   read -r cpu idle < <(awk '/^cpu /{printf "%.0f %.0f\n",$2+$3+$4+$5+$6+$7+$8+$9,$5+$6;exit}' /proc/stat)
   prev=$cache/cpu
@@ -62,6 +71,6 @@ connect)
   if [[ $2 == wifi ]]; then
     nmcli -w 15 dev wifi connect "$3" || exec alacritty -e nmtui
   elif [[ $3 =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
-    timeout 15 bluetoothctl "$4" "$3" || notify-send Bluetooth 'Không thể thay đổi kết nối'
+    timeout 15 bluetoothctl "$4" "$3" || notify-send Bluetooth 'Connection failed'
   fi ;;
 esac

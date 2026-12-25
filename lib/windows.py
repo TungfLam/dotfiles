@@ -84,9 +84,22 @@ def main(cmd, *args):
     ids = {w["id"] for w in query("workspaces") if w["id"] > 0} | {n}
     ids.update(origin(c) for c in clients if origin(c)>0)
     if cmd == "overview-data":
-        print(json.dumps(dict(current=n, workspaces=sorted(ids | {1,2,3,4}), nextId=max(ids)+1,
+        print(json.dumps(dict(current=n, monitors=query("monitors"), workspaces=sorted(ids | {1,2,3,4}), nextId=max(ids | {4})+1,
             windows=[dict(id=c["address"], title=c["title"], app=c["class"], ws=origin(c),
-                          hidden=c["workspace"]["id"]<0) for c in clients if origin(c)>0])))
+                          at=c.get("at",[0,0]), size=c.get("size",[0,0]),
+                          monitor=c.get("monitor",-1), hidden=c["workspace"]["id"]<0) for c in clients if origin(c)>0])))
+    elif cmd == "move-to":
+        addr, dest = args
+        address(addr)
+        target = number(dest)
+        client = next((c for c in clients if c["address"] == addr), None)
+        if not client or origin(client) <= 0:
+            raise ValueError("window no longer available")
+        if client["workspace"]["id"] != target:
+            move(client, target, silent=True)
+            if not any(c["address"] == addr and c["workspace"]["id"] == target
+                       for c in query("clients")):
+                raise RuntimeError("workspace move was not applied")
     elif cmd in ("tile", "float"):
         if cmd=="float":
             mode(n).touch()
@@ -109,7 +122,7 @@ def main(cmd, *args):
             move(client, "'special:hidden-%d'" % n, True)
         else:
             options = sorted((ids | {1,2,3,4,max(ids)+1})-{n})
-            result = sp.run(["rofi","-dmenu","-p","Chuyển đến workspace"],
+            result = sp.run(["rofi","-dmenu","-p","Move to workspace"],
                             input="\n".join(map(str,options)),text=True,stdout=sp.PIPE)
             if not result.returncode and result.stdout.strip().isdigit():
                 move(client, number(result.stdout))

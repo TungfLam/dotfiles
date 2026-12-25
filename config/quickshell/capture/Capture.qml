@@ -91,11 +91,11 @@ ShellRoot {
                         height: 38
                         verticalAlignment: Text.AlignVCenter
                         color: "#cdd6f4"
-                        text: region.width && region.height ? region.width + " × " + region.height : "Kéo chọn vùng"
+                        text: region.width && region.height ? region.width + " × " + region.height : "Select area"
                     }
 
                     Repeater {
-                        model: [["Chụp", "shot"], ["Quay", "record"], ["Hủy", "exit"]]
+                        model: [["Capture", "shot"], ["Record", "record"], ["Cancel", "exit"]]
 
                         Rectangle {
                             required property var modelData
