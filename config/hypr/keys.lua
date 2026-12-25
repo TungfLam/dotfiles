@@ -1,7 +1,11 @@
 local d = hl.dsp
 for key, cmd in pairs({
+    ["SUPER + Q"]="hide", ["SUPER + Tab"]="move",
+    ["SUPER + CTRL + Left"]="left", ["SUPER + CTRL + Right"]="right",
+    ["SUPER + bracketleft"]="tile", ["SUPER + bracketright"]="float",
+    ["SUPER + KP_Multiply"]="shutdown",
     ["SUPER + 1"]="open terminal", ["SUPER + 2"]="open browser",
-    ["SUPER + 3"]="open editor", ["SUPER + E"]="open files",
+    ["SUPER + 4"]="open editor", ["SUPER + E"]="open files",
     ["SUPER + A"]="control", ["SUPER + N"]="notifications",
     ["SUPER + V"]="clipboard", ["SUPER + D"]="launcher",
     ["SUPER + L"]="lock", ["SUPER + Escape"]="power",
@@ -10,7 +14,11 @@ for key, cmd in pairs({
     hl.bind(key, d.exec_cmd("$HOME/.local/bin/desk " .. cmd))
 end
 hl.bind("SUPER + Return", d.exec_cmd("alacritty"))
-hl.bind("SUPER + Q", d.window.close())
+hl.bind("SUPER + W", d.window.close())
+hl.bind("SUPER + space", d.exec_cmd("fcitx5-remote -t"))
+for _, key in ipairs({"Super_L", "Super_R"}) do
+    hl.bind(key, d.exec_cmd("$HOME/.local/bin/desk overview"), {release=true})
+end
 for i = 1, 10 do
     local key = i % 10
     hl.bind("SUPER + CTRL + " .. key, d.focus({workspace=i}))

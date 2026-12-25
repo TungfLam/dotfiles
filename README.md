@@ -23,8 +23,15 @@ Mặc định dùng màu động và Dark Style. Khi đổi hình nền, Matugen
 
 | Phím | Hành động |
 |---|---|
-| Super + 1 / 2 / 3 | Alacritty / Firefox / VS Code |
+| Super + 1 / 2 / 4 | Alacritty / Firefox / VS Code |
 | Super + E | Thunar |
+| Super (nhấn rồi thả) | Tổng quan, chọn cửa sổ để khôi phục, Esc để thoát |
+| Super + W / Q | Đóng / ẩn cửa sổ |
+| Super + Tab | Chọn hoặc nhập số workspace đích cho cửa sổ |
+| Ctrl + Super + ← / → | Sang workspace liền kề, tạo nếu thiếu. Từ số 1 sang trái tạo số mới sau số lớn nhất |
+| Super + [ / ] | Xếp ô / cửa sổ nổi trên workspace hiện tại |
+| Super + Space | Chuyển bộ gõ qua fcitx5-remote |
+| Super + KP_Multiply | Xác nhận tắt máy trên bàn phím số |
 | Super + D | Rofi mở ứng dụng |
 | Super + V | Lịch sử clipboard |
 | Super + A | Control Center |
@@ -62,7 +69,7 @@ Quickshell hiển thị vùng chọn, kích thước và các nút Chụp, Quay,
 | Ổ đĩa và tự động mount | udisks2, gvfs, thunar-volman |
 | Tiện ích | wl-clipboard, cliphist, xdg-user-dirs, xdg-utils, libnotify, jq |
 
-Người dùng tự cài Btop và Neovim khi cần. Dùng Adwaita cho GTK, tích hợp GTK3 cho Qt và giữ mặc định cho icon, con trỏ. Tạm bỏ keyring và các tiện ích tùy chọn khác.
+Người dùng tự cài Neovim khi cần. Dùng Adwaita cho GTK, tích hợp GTK3 cho Qt và giữ mặc định cho icon, con trỏ. Tạm bỏ keyring và các tiện ích tùy chọn khác.
 
 ## Chạy lần đầu trên Arch
 
@@ -85,7 +92,7 @@ Cấu hình đang dùng được chuyển vào `~/.local/state/hybrid/backup-…
 
 Từ bản clone Git có upstream chạy `./update.sh`. Script chỉ pull fast-forward, kiểm tra, liên kết file mới, tạo lại màu và yêu cầu nạp lại Hyprland và SwayNC trong phiên đang chạy. Git thay đổi file liên kết ngay khi pull. Kiểm tra trước khi push từ máy chính bằng `./tests/check.sh`. Khi đổi danh sách gói, chạy lại `./install.sh --packages`. Khi đổi autostart hoặc dịch vụ nền, đăng xuất rồi đăng nhập lại.
 
-- Super + Return mở terminal mới, Super + Q đóng cửa sổ, Alt + Tab quay lại cửa sổ trước. Kiểm tra lỗi bằng `hyprctl configerrors`.
+- Super + Return mở terminal mới, Super + W đóng cửa sổ, Alt + Tab quay lại cửa sổ trước. Kiểm tra lỗi bằng `hyprctl configerrors`.
 - Super + A mở bảng nút nhanh. Chọn mạng Wi-Fi và thiết bị Bluetooth đã ghép đôi ngay trong bảng. Dùng nmtui khi cần nhập mật khẩu và Blueman để ghép mới. Chọn thiết bị âm thanh và cấu hình pin qua Rofi.
 - Super + Shift + S mở giao diện chọn vùng. Kiểm tra chụp, quay và dừng quay trên từng màn hình. Khi cần dùng Slurp trực tiếp chạy `~/.local/bin/desk shot` hoặc `~/.local/bin/desk record`.
 - Matugen hiện cấp màu cho Waybar, Rofi, Alacritty, SwayNC và Control Center. Các thành phần khác còn dùng màu cố định hoặc mặc định. Hypridle mặc định khóa sau 5 phút. Kiểm tra Super + L và mở khóa trước khi thử suspend.
@@ -98,3 +105,11 @@ Sau khi nhận mã mới, chạy `./tests/check.sh && ./install.sh --apply` rồ
 - Super + A mở bảng nhanh. Nhấn biểu tượng loa để tắt tiếng. Mở Wi-Fi hoặc Bluetooth để xem danh sách, dùng nút nguồn trong trang đó để bật/tắt radio.
 - Waybar hiển thị nhiệt độ khi có cảm biến coretemp, k10temp hoặc zenpower. Cuộn trên loa để điều chỉnh, nhấn phải để tắt tiếng.
 - Nếu phím âm lượng không phản hồi, chạy `wpctl get-volume @DEFAULT_AUDIO_SINK@`, `~/.local/bin/desk volume up` rồi đọc lại âm lượng. Nếu có thay đổi, kiểm tra `hyprctl binds | grep XF86Audio` và thử phím kèm Fn. Nếu không có thiết bị mặc định, kiểm tra `wpctl status` và `systemctl --user status pipewire wireplumber pipewire-pulse`.
+
+## Cập nhật workspace và đồng hồ
+
+Chạy `./install.sh --packages` để thêm Pavucontrol, Btop, Cava, Nyancat, Python, pyte và pipx. Sau đó chạy `./install.sh --extras` với yay hoặc paru để cài tty-clock từ AUR và terminal-rain-lightning bằng pipx. Nếu chưa có đường dẫn lệnh pipx trong shell, dùng `~/.local/bin/terminal-rain`. Chạy `./tests/check.sh && ./install.sh --apply`, kiểm tra `hyprctl configerrors`, rồi đăng xuất và đăng nhập lại để bật trình theo dõi cửa sổ.
+
+Workspace mới mặc định xếp ô. Chế độ nổi cho phép di chuyển tự do bằng Super + kéo chuột trái. Kéo viền hoặc góc để đổi kích thước ở cả hai chế độ. Cửa sổ toàn màn hình được bỏ qua khi đổi chế độ. Trạng thái lưu theo phiên, không tạo thanh tiêu đề kiểu GNOME. Overview dùng ảnh xem trước nếu compositor hỗ trợ, tên ứng dụng và tiêu đề nếu không có ảnh. Super + Space không ghi đè phím riêng đã cấu hình bên trong Fcitx5.
+
+Hyprlock luôn hiện ô nhập mật khẩu. Lệnh `~/.local/bin/desk clock` đọc một khung hình của `tty-clock -sc -C 5` trong terminal ảo mỗi giây. Nếu thiếu pyte hoặc tty-clock, đồng hồ hiển thị HH:MM:SS.

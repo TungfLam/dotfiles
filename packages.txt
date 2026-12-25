@@ -5,3 +5,4 @@ pipewire pipewire-pulse pipewire-alsa wireplumber networkmanager bluez bluez-uti
 hyprpolkitagent xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk xorg-xwayland
 fcitx5 fcitx5-unikey fcitx5-configtool fcitx5-gtk fcitx5-qt
 udisks2 gvfs thunar-volman xdg-user-dirs xdg-utils libnotify lua jq inter-font ttf-jetbrains-mono-nerd noto-fonts-emoji
+pavucontrol btop cava nyancat python python-pyte python-pipx

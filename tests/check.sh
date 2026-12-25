@@ -79,4 +79,6 @@ grep -q 'config/hypr/hyprland.lua' "$tmp/log"
 ln -sfn "$tmp/missing" "$HOME/.config/hypr/hyprland.lua"
 ./install.sh --apply >/dev/null
 [[ $HOME/.config/hypr/hyprland.lua -ef config/hypr/hyprland.lua ]]
+python3 tests/windows.py
+scripts/desk clock | grep -E "█|[0-9]{2}:[0-9]{2}:[0-9]{2}" >/dev/null
 echo OK

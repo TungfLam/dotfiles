@@ -14,7 +14,14 @@ toggle() {
   exec "$here/desk" theme
 }
 case ${1:-} in
+overview) exec qs -p "$HOME/.config/quickshell/Overview.qml" ;;
+hide|move|tile|float|workspace|left|right|focus|overview-data|watch) exec python3 "$here/../lib/windows.py" "$@" ;;
+clock) exec python3 "$here/../lib/clock.py" ;;
+shutdown)
+  choice=$(printf 'Hủy\nTắt máy\n' | menu 'Xác nhận tắt máy')
+  if [[ $choice == 'Tắt máy' ]]; then exec systemctl poweroff; fi ;;
 start)
+  "$here/desk" watch &
   "$here/desk" theme &
   dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || :
   systemctl --user start hyprpolkitagent.service &
@@ -37,7 +44,7 @@ open)
   esac
   addr=$(hyprctl -j clients | jq -r --arg re "$re" '[.[]|select(.class|test($re;"i"))]|sort_by(.focusHistoryID)|.[0].address // empty')
   if [[ $addr =~ ^0x[0-9a-fA-F]+$ ]]; then
-    exec hyprctl dispatch "hl.dsp.focus({window='address:$addr'})"
+    exec "$here/desk" focus "$addr"
   fi
   exec "$app" ;;
 launcher) exec rofi -show drun ;;
