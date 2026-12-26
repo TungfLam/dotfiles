@@ -7,7 +7,6 @@ flock 8
 if [[ -n ${1:-} ]]; then printf '%s' "$1" > wallpaper; fi
 mode=dark
 [[ ! -f light ]] || mode=light
-old_mode=$mode
 if [[ -f appearance ]]; then
   case $(cat appearance) in dark|light) mode=$(cat appearance);; *) echo "$mode" > appearance;; esac
 fi
@@ -31,16 +30,23 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     hyprctl eval "hl.config({general={col={active_border='rgb(${accent:1})',inactive_border='rgb(${base:1})'}}})" >/dev/null || :
   fi
 fi
-gtk=Adwaita
-prefer=0
-if [[ $mode == dark ]]; then gtk=Adwaita-dark; prefer=1; fi
-printf '[Settings]\ngtk-theme-name=%s\ngtk-application-prefer-dark-theme=%s\ngtk-font-name=Inter 10\ngtk-cursor-theme-name=HybridMist\ngtk-cursor-theme-size=24\n' "$gtk" "$prefer" > gtk.ini
+# Keep GTK startup settings and the live Wayland settings in sync. Never pin
+# gtk-application-prefer-dark-theme in a long-lived Thunar daemon.
+gtk=adw-gtk3
+icons=Papirus-Light
+scheme=default
+if [[ $mode == dark ]]; then
+  gtk=adw-gtk3-dark
+  icons=Papirus-Dark
+  scheme=prefer-dark
+fi
+printf '[Settings]\ngtk-theme-name=%s\ngtk-icon-theme-name=%s\ngtk-font-name=Inter 10\ngtk-cursor-theme-name=HybridMist\ngtk-cursor-theme-size=24\n' "$gtk" "$icons" > gtk.ini.tmp
+mv -f gtk.ini.tmp gtk.ini
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  if [[ $old_mode != "$mode" || ! -f applied-mode || $(cat applied-mode) != "$mode" ]]; then
-    gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" || :
-    gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || :
-    gsettings set org.gnome.desktop.interface font-name "Inter 10" || :
-    echo "$mode" > applied-mode
-  fi
+  schema=org.gnome.desktop.interface
+  gsettings set "$schema" gtk-theme "$gtk" || :
+  gsettings set "$schema" color-scheme "$scheme" || :
+  gsettings set "$schema" icon-theme "$icons" || :
+  gsettings set "$schema" font-name "Inter 10" || :
   swaync-client -rs >/dev/null 2>&1 || :
 fi

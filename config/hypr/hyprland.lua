@@ -27,6 +27,11 @@ if io and io.open and os and os.getenv then
         end
     end
 end
+hl.window_rule({
+    name = "hybrid-thunar",
+    match = { class = "^(org[.]xfce[.])?[Tt]hunar$" },
+    opacity = "0.92 0.92"
+})
 require("keys")
 hl.on("hyprland.start", function()
     hl.exec_cmd("$HOME/.local/bin/desk start")

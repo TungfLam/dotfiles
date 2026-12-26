@@ -70,7 +70,7 @@ start)
   mkdir -p "$HOME/Pictures/Wallpapers"
   "$here/desk" walls restore &
   fcitx5 -d &
-  thunar --daemon &
+  env -u GTK_THEME thunar --daemon &
   wl-paste --type text --watch cliphist store &
   wl-paste --type image --watch cliphist store &
   wait ;;
@@ -79,7 +79,7 @@ open)
     terminal) exec alacritty ;;
     browser) exec firefox --new-window about:newtab ;;
     editor) exec code --new-window ;;
-    files) exec thunar "$HOME" ;;
+    files) exec env -u GTK_THEME thunar "$HOME" ;;
     monitor) exec missioncenter ;;
     *) exit 2 ;;
   esac ;;

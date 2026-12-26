@@ -1,6 +1,12 @@
 # Dotfiles Hyprland
 
-Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V9 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
+Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V11 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
+
+## Nâng cấp V11
+
+Trên Arch, chạy `git pull --ff-only && ./install.sh --packages && ./install.sh --apply`. Đăng xuất và đăng nhập lại một lần để Thunar khởi động với cấu hình GTK mới. Hoàn thành các thao tác sao chép tệp trước khi đăng xuất.
+
+Thunar dùng [adw-gtk3](https://github.com/lassekongo83/adw-gtk3) và [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) theo Dark Style. Theme và icon áp dụng chung cho ứng dụng GTK trong phiên, riêng cửa sổ Thunar có độ đục 92% qua Hyprland. Các thiết lập GTK không thay đổi ngôn ngữ hay bộ gõ.
 
 ## Nâng cấp V9
 
@@ -151,7 +157,7 @@ Quickshell hiển thị vùng chọn, kích thước và các nút Chụp, Quay,
 | Ổ đĩa và tự động mount | udisks2, gvfs, thunar-volman |
 | Tiện ích | wl-clipboard, cliphist, xdg-user-dirs, xdg-utils, libnotify, jq |
 
-Người dùng tự cài Neovim khi cần. Dùng Adwaita cho GTK, tích hợp GTK3 cho Qt và giữ mặc định cho icon, con trỏ. Tạm bỏ keyring và các tiện ích tùy chọn khác.
+Người dùng tự cài Neovim khi cần. Dùng adw-gtk3 cho GTK 3, tích hợp GTK3 cho Qt, icon Papirus và con trỏ HybridMist. Tạm bỏ keyring và các tiện ích tùy chọn khác.
 
 ## Chạy lần đầu trên Arch
 
@@ -236,10 +242,12 @@ Sau khi lấy mã mới, chạy `./install.sh --packages` trước lần áp d�
 
 | Ứng dụng | Thao tác |
 |---|---|
-| Hybrid Photos | Cuộn để zoom, kéo để di chuyển, 0 để đặt lại, F để toàn màn hình. Ảnh động hiện khung đầu. |
-| Hybrid Video | Space phát hoặc dừng, ← và → tua 5 giây, F toàn màn hình và ẩn điều khiển |
+| Hybrid Photos | Cuộn chuột hoặc touchpad để zoom quanh con trỏ, giữ chuột trái kéo khi ảnh lớn hơn khung, 0 để đặt lại, F để toàn màn hình. Ảnh động hiện khung đầu. |
+| Hybrid Video | Space phát hoặc dừng, ← và → tua 10 giây, F toàn màn hình và ẩn điều khiển |
 | Hybrid Music | Phát nhạc riêng, dùng Space và ← → như video, chỉnh âm lượng bằng biểu tượng loa |
 | Hybrid Text | Đọc TXT UTF-8 tối đa 8 MiB, Ctrl + F tìm, Enter đến kết quả tiếp theo |
+
+Hybrid Music và Video có dải sóng âm. FFmpeg đọc luồng âm thanh đầu tiên ở nền. File dài có thể cần thời gian phân tích, trong lúc đó vẫn tua được bằng thanh ngang. Phần đã phát mang màu nhấn. Nhấn hoặc kéo rồi thả trên dải sóng để tua. Hai nút cạnh Play lùi và tiến 10 giây. Nút × ở bên trái chỉnh tốc độ từ 0.5 đến 2.0 theo bước 0.1. Khi mở tệp khác, tốc độ trở về 1.0.
 
 Esc thoát tìm kiếm hoặc toàn màn hình rồi đóng cửa sổ. Khi mở tệp cục bộ từ Thunar, mỗi loại dùng lại cửa sổ trong workspace đang đứng, kể cả cửa sổ ẩn bằng Super + Q. Các workspace khác độc lập. Dùng `~/.local/bin/desk view image "/path/to/photo.png"` để thử trực tiếp, thay `image` bằng `audio`, `video` hoặc `text` tùy loại tệp.
 

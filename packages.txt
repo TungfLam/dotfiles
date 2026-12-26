@@ -9,3 +9,4 @@ udisks2 gvfs thunar-volman xdg-user-dirs xdg-utils libnotify lua jq inter-font t
 pavucontrol btop cava nyancat python python-pipx
 fastfetch zsh-autosuggestions zsh-syntax-highlighting
 gtk3 python-gobject python-cairo gstreamer gst-plugin-gtk gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav
+ffmpeg adw-gtk-theme papirus-icon-theme gsettings-desktop-schemas

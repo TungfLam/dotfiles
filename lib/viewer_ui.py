@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+import waveform
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -24,7 +25,8 @@ def row(*children):
 
 
 def timestamp(seconds):
-    return f"{int(seconds)//60}:{int(seconds)%60:02}"
+    hours, rest = divmod(int(seconds),3600)
+    return (f"{hours}:" if hours else "") + f"{rest//60:02}:{rest%60:02}"
 
 
 class Viewer(Gtk.Window):
@@ -33,8 +35,8 @@ class Viewer(Gtk.Window):
         self.kind = kind
         self.player = self.pix = None
         self.full = False
-        self.controls = None
-        self.set_default_size(*((490,300) if kind=="audio" else (900,580)))
+        self.controls = self.analysis = self.wave = None
+        self.set_default_size(*((760,320) if kind=="audio" else (900,580)))
         self.set_decorated(False)
         visual = self.get_screen().get_rgba_visual()
         if visual:
@@ -58,8 +60,9 @@ class Viewer(Gtk.Window):
             self.pan = Gtk.GestureDrag.new(self.canvas)
             self.pan.connect("drag-begin",self.start_pan)
             self.pan.connect("drag-update",self.update_pan)
-            self.canvas.add_events(Gdk.EventMask.SCROLL_MASK)
-            self.canvas.connect("scroll-event",lambda _,e:self.magnify(1.2 if e.direction==Gdk.ScrollDirection.UP else 1/1.2))
+            self.pan.set_button(1)
+            self.canvas.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
+            self.canvas.connect("scroll-event",self.scroll_photo)
             self.box.pack_start(self.canvas,True,True,0)
         elif kind=="text":
             self.search = Gtk.SearchEntry()
@@ -88,6 +91,9 @@ class Viewer(Gtk.Window):
             return c if re.fullmatch("#[a-fA-F0-9]{6}",c) else default
         base,ink = color("base","#1e2029"),color("ink","#e4e6f0")
         accent,surface = color("accent","#cba6f7"),color("surface","#292d39")
+        self.ink,self.accent = ink,accent
+        if getattr(self, "wave", None):
+            self.wave.queue_draw()
         self.css.load_from_data(f"""
         * {{ color:{ink}; transition: background-color 700ms, color 700ms; }}
         window {{background:alpha({base},0.85);font: 14px Inter;}}
@@ -97,12 +103,16 @@ class Viewer(Gtk.Window):
         #play, scale highlight, selection {{background:{accent};color:{base};}}
         #play image {{color:{base};}}
         #title {{font: bold 19px Inter;}}
-        #art {{color:{accent};}}
+        #play {{border-radius:24px; min-width:64px; min-height:28px;}}
+        #speed {{font-weight:bold; color:{accent};}}
+        #timing {{font:12px monospace;}}
         scale trough {{background:alpha({ink},0.16);}}
         """.encode())
 
     def shutdown(self,*_):
         if self.player:
+            self.cancel_scan()
+            GLib.source_remove(self.timer)
             self.player.set_state(Gst.State.NULL)
         if Gtk.main_level():
             Gtk.main_quit()
@@ -140,6 +150,16 @@ class Viewer(Gtk.Window):
                 self.player.set_state(Gst.State.NULL)
                 self.title_label.set_text(path.stem)
                 self.title_label.set_tooltip_text(path.name)
+                self.cancel_scan()
+                self.duration = self.position = 0
+                self.rate = 1.0
+                self.speed.set_label("× 1.0")
+                self.levels = bytearray()
+                self.wave.queue_draw()
+                try:
+                    self.analysis = waveform.scan(path,self.scanned)
+                except OSError:
+                    pass  # Still allow playback and seeking without FFmpeg.
                 self.player.props.uri = path.as_uri()
                 self.player.set_state(Gst.State.PLAYING)
         except (OSError, ValueError, GLib.Error) as exc:
@@ -171,8 +191,23 @@ class Viewer(Gtk.Window):
         self.offset = (self.start[0]+dx,self.start[1]+dy)
         self.canvas.queue_draw()
 
-    def magnify(self,factor):
-        self.zoom = max(.25,min(8,self.zoom*factor))
+    def scroll_photo(self,widget,event):
+        if event.direction==Gdk.ScrollDirection.SMOOTH:
+            delta = event.get_scroll_deltas()[2]
+        elif event.direction in (Gdk.ScrollDirection.UP,Gdk.ScrollDirection.DOWN):
+            delta = -1 if event.direction==Gdk.ScrollDirection.UP else 1
+        else:
+            return False
+        self.magnify(1.2**max(-3,min(3,-delta)),event.x,event.y)
+        return True
+
+    def magnify(self,factor,x=None,y=None):
+        before = self.zoom
+        self.zoom = max(.25,min(8,before*factor))
+        if x is not None:
+            dx,dy = x-self.canvas.get_allocated_width()/2,y-self.canvas.get_allocated_height()/2
+            ratio = self.zoom/before
+            self.offset = (dx+(self.offset[0]-dx)*ratio,dy+(self.offset[1]-dy)*ratio)
         self.canvas.queue_draw()
 
     def draw_photo(self,widget,ctx):
@@ -192,6 +227,9 @@ class Viewer(Gtk.Window):
         from gi.repository import Gst
         Gst.init(None)
         self.player = Gst.ElementFactory.make("playbin")
+        tempo = Gst.ElementFactory.make("scaletempo")
+        if tempo:
+            self.player.props.audio_filter = tempo
         bus = self.player.get_bus()
         bus.add_signal_watch()
         bus.connect("message::error",self.play_error)
@@ -208,40 +246,129 @@ class Viewer(Gtk.Window):
         else:
             self.player.props.flags = int(self.player.props.flags) & ~5  # no video or subtitles
             self.title_label.set_name("title")
-            art = Gtk.Image.new_from_icon_name("audio-x-generic-symbolic",Gtk.IconSize.DIALOG)
-            art.set_pixel_size(66)
-            art.set_name("art")
-            self.box.pack_start(art,True,True,0)
         content.add(self.title_label)
+        self.wave = Gtk.DrawingArea()
+        self.wave.set_size_request(120,100 if self.kind=="audio" else 36)
+        self.wave.connect("draw",self.draw_wave)
+        self.wave.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON1_MOTION_MASK |
+                             Gdk.EventMask.BUTTON_RELEASE_MASK)
+        self.wave.connect("button-press-event",self.scrub)
+        self.wave.connect("motion-notify-event",self.scrub)
+        self.wave.connect("button-release-event",self.scrub)
+        self.preview = None
+        self.levels = bytearray()
+        self.peaks = []
+        content.pack_start(self.wave,True,True,0)
         self.elapsed,self.length = Gtk.Label(),Gtk.Label()
-        self.progress = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,1,.01)
-        self.progress.set_draw_value(False)
-        self.progress.set_hexpand(True)
-        self.progress.connect("change-value",lambda _,op,v:self.seek(v*self.duration))
+        timing = Gtk.Box()
+        timing.set_name("timing")
+        timing.add(self.elapsed)
+        timing.pack_end(self.length,False,False,0)
+        content.add(timing)
         self.duration = self.position = 0
-        content.add(row(self.elapsed,self.progress,self.length))
+        self.rate = 1.0
+        self.speed = Gtk.MenuButton(label="× 1.0")
+        self.speed.set_name("speed")
+        menu = Gtk.Menu()
+        for i in range(5,21):
+            option = Gtk.MenuItem(label=f"× {i/10:.1f}")
+            option.connect("activate",lambda _,v=i/10:self.seek(self.position,v))
+            menu.append(option)
+        menu.show_all()
+        self.speed.set_popup(menu)
         self.play = button("media-playback-pause","Play / Pause · Space",self.toggle)
         self.play.set_name("play")
         volume = Gtk.VolumeButton()
         volume.set_value(1)
         volume.connect("value-changed",lambda _,v:self.player.set_property("volume",v))
-        buttons = row(button("media-seek-backward","Back 5s",lambda:self.seek(self.position-5)),
-                      self.play,button("media-seek-forward","Forward 5s",lambda:self.seek(self.position+5)),volume)
+        end = row(volume)
         if self.kind=="video":
-            buttons.add(button("view-fullscreen","Fullscreen · F",self.fullscreen_toggle))
-        buttons.set_halign(Gtk.Align.CENTER)
-        content.add(buttons)
-        self.box.add(content)
-        GLib.timeout_add(250,self.tick)
+            end.add(button("view-fullscreen","Fullscreen · F",self.fullscreen_toggle))
+        actions = Gtk.Box()
+        actions.add(self.speed)
+        actions.set_center_widget(row(self.skip_button(-10),self.play,self.skip_button(10)))
+        actions.pack_end(end,False,False,0)
+        content.add(actions)
+        self.box.pack_start(content,self.kind=="audio",True,0)
+        self.timer = GLib.timeout_add(100,self.tick)
+
+    def skip_button(self,delta):
+        btn = Gtk.Button(label="↶ 10" if delta<0 else "10 ↷")
+        btn.set_tooltip_text("Back 10s · ←" if delta<0 else "Forward 10s · →")
+        btn.connect("clicked",lambda *_:self.seek(self.position+delta))
+        return btn
+
+    def cancel_scan(self):
+        if self.analysis:
+            self.analysis.terminate()
+            self.analysis = None
+        self.preview = None
+        self.peaks = []
+
+    def scanned(self,process,levels):
+        if process is self.analysis:
+            self.analysis = None
+            self.levels = levels
+            self.wave.queue_draw()
+        return False
+
+    def scrub(self,widget,event):
+        if event.type!=Gdk.EventType.MOTION_NOTIFY and event.button!=1:
+            return False
+        self.preview = min(1,max(0,event.x/max(1,widget.get_allocated_width())))
+        if event.type==Gdk.EventType.BUTTON_RELEASE:
+            self.seek(self.duration*self.preview)
+            self.preview = None
+        widget.queue_draw()
+        return True
+
+    def draw_wave(self,widget,ctx):
+        w,h = widget.get_allocated_width(),widget.get_allocated_height()
+        fraction = self.preview if self.preview is not None else self.position/max(.001,self.duration)
+        x = min(w,max(0,w*fraction))
+        count = max(1,w//4)
+        if self.levels and len(self.peaks)!=count:
+            self.peaks = list(waveform.bars(self.levels,count))
+        ctx.set_line_width(2)
+        for left,right,color,alpha in [(x,w,self.ink,.48),(0,x,self.accent,1)]:
+            ctx.save()
+            ctx.rectangle(left,0,right-left,h)
+            ctx.clip()
+            rgba = Gdk.RGBA()
+            rgba.parse(color)
+            ctx.set_source_rgba(rgba.red,rgba.green,rgba.blue,alpha)
+            if self.peaks:
+                for i,peak in enumerate(self.peaks):
+                    px = round((i+.5)*w/count)
+                    dy = max(1,peak*h*.45)
+                    ctx.move_to(px,h/2-dy)
+                    ctx.line_to(px,h/2+dy)
+            else:
+                ctx.move_to(0,h/2)
+                ctx.line_to(w,h/2)
+            ctx.stroke()
+            ctx.restore()
+        cursor = Gdk.RGBA()
+        cursor.parse(self.accent)
+        Gdk.cairo_set_source_rgba(ctx,cursor)
+        ctx.move_to(x,0)
+        ctx.line_to(x,h)
+        ctx.stroke()
 
     def play_error(self,bus,msg):
         self.player.set_state(Gst.State.NULL)
         self.error(msg.parse_error()[0].message)
 
-    def seek(self,seconds):
+    def seek(self,seconds,rate=None):
         if self.duration:
-            self.player.seek_simple(Gst.Format.TIME,Gst.SeekFlags.FLUSH|Gst.SeekFlags.KEY_UNIT,
-                                    int(min(self.duration,max(0,seconds))*Gst.SECOND))
+            target = min(self.duration,max(0,seconds))
+            speed = self.rate if rate is None else rate
+            if self.player.seek(speed,Gst.Format.TIME,Gst.SeekFlags.FLUSH|Gst.SeekFlags.ACCURATE,
+                                Gst.SeekType.SET,int(target*Gst.SECOND),Gst.SeekType.NONE,-1):
+                self.rate = speed
+                self.position = target
+                self.speed.set_label(f"× {speed:.1f}")
+                self.wave.queue_draw()
         return True
 
     def playing(self):
@@ -256,10 +383,12 @@ class Viewer(Gtk.Window):
             self.player.set_state(Gst.State.PLAYING)
 
     def tick(self):
+        previous = self.position,self.duration
         self.duration = max(0,self.player.query_duration(Gst.Format.TIME)[1]/Gst.SECOND)
         self.position = max(0,self.player.query_position(Gst.Format.TIME)[1]/Gst.SECOND)
-        self.progress.set_value(self.position/self.duration if self.duration else 0)
-        self.elapsed.set_text(timestamp(self.position))
+        if previous != (self.position,self.duration):
+            self.wave.queue_draw()
+        self.elapsed.set_text(timestamp(self.position if self.preview is None else self.duration*self.preview))
         self.length.set_text(timestamp(self.duration))
         icon = "pause" if self.playing() else "start"
         name = "media-playback-"+icon+"-symbolic"
@@ -297,8 +426,10 @@ class Viewer(Gtk.Window):
         elif self.player and key=="space":
             self.toggle()
         elif self.player and key in ("Left","Right"):
-            self.seek(self.position+(5 if key=="Right" else -5))
+            self.seek(self.position+(10 if key=="Right" else -10))
         elif self.kind=="image" and key in ("plus","equal","minus","0"):
+            if key=="0":
+                self.offset = (0,0)
             self.magnify(1/self.zoom if key=="0" else 1/1.2 if key=="minus" else 1.2)
         else:
             return False

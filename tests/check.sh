@@ -62,9 +62,11 @@ PY
   wait "$job"
   [[ ! -e $tmp/hybrid-rec ]]
 fi
-grep -qx 'gtk-theme-name=Adwaita-dark' "$HOME/.config/gtk-3.0/settings.ini"
+grep -qx 'gtk-theme-name=adw-gtk3-dark' "$HOME/.config/gtk-3.0/settings.ini"
+grep -qx 'gtk-icon-theme-name=Papirus-Dark' "$HOME/.config/gtk-3.0/settings.ini"
 scripts/desk dark
-grep -qx 'gtk-theme-name=Adwaita' "$HOME/.config/gtk-3.0/settings.ini"
+grep -qx 'gtk-icon-theme-name=Papirus-Light' "$HOME/.config/gtk-3.0/settings.ini"
+grep -qx 'gtk-theme-name=adw-gtk3' "$HOME/.config/gtk-3.0/settings.ini"
 scripts/desk dark
 cat > "$tmp/bin/wpctl" <<'STUB'
 #!/bin/bash
@@ -98,6 +100,7 @@ python3 tests/cursors.py
 python3 tests/session.py
 python3 tests/ui.py
 python3 tests/viewers.py
+python3 tests/media.py
 python3 tests/v8.py
 cat > "$tmp/bin/hyprlock" <<'STUB'
 #!/bin/bash
