@@ -7,8 +7,6 @@ import "../components"
 
 PanelWindow {
     id: panel
-    ThemeReader { id: tones }
-    onShownChanged: if (shown) tones.running = true
     signal clipboardRequested()
     anchors {
         top: true
@@ -36,6 +34,7 @@ PanelWindow {
     property var dragging: null
     property point pointer
     property int destination: 0
+    property int lastDrop: 0
     property string message: ""
 
     function toggle() {
@@ -46,7 +45,7 @@ PanelWindow {
         fadeOut.stop();
         hover.stop();
         message = "";
-        selected = 0;
+        selected = lastDrop = 0;
         shown = true;
         stage.forceActiveFocus();
         refresh();
@@ -80,6 +79,9 @@ PanelWindow {
             reader.running = true;
     }
     function acceptSnapshot(data) {
+        // The source can disappear from Hyprland when its last client moves.
+        if (selected > 0 && !data.workspaces.includes(selected) && selected !== data.nextId)
+            data.workspaces = data.workspaces.concat([selected]).sort((a,b) => a-b);
         snapshot = data;
         if (!spaces.includes(selected))
             selected = data.current;
@@ -100,9 +102,11 @@ PanelWindow {
     }
     function drop() {
         if (destination && (destination !== dragging.ws || dragging.hidden)) {
+            lastDrop = destination;
             moving.command = [desk, "move-to", dragging.id, String(destination)];
             moving.running = true;
         }
+        hover.stop();
         dragging = null;
     }
     Timer {
@@ -156,8 +160,6 @@ PanelWindow {
     Process {
         id: moving
         onExited: (code, status) => {
-            if (code === 0 && panel.shown)
-                panel.selected = Number(command[3]);
             panel.message = code === 0 ? "" : "Could not move window";
             panel.refresh();
         }
@@ -166,7 +168,7 @@ PanelWindow {
     Rectangle {
         id: stage
         anchors.fill: parent
-        color: Qt.alpha(tones.theme.base,.94)
+        color: Qt.alpha(ThemeReader.theme.base,.94)
         opacity: panel.shown ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
@@ -225,9 +227,9 @@ PanelWindow {
                     width: strip.thumbWidth
                     height: width * stage.height / Math.max(1, stage.width)
                     radius: 9
-                    color: active ? Qt.tint(tones.theme.surface, Qt.alpha(tones.theme.accent,.25)) : tones.theme.surface
+                    color: active ? Qt.tint(ThemeReader.theme.surface, Qt.alpha(ThemeReader.theme.accent,.25)) : ThemeReader.theme.surface
                     border.width: active ? 2 : 1
-                    border.color: active ? tones.theme.accent : tones.theme.line
+                    border.color: active ? ThemeReader.theme.accent : ThemeReader.theme.line
                     Behavior on color {
                         ColorAnimation {
                             duration: 120
@@ -240,7 +242,7 @@ PanelWindow {
                         Repeater {
                             model: panel.snapshot.windows.filter(c => c.ws === ws.modelData)
                             WindowPreview {
-                                paletteData: tones.theme
+                                paletteData: ThemeReader.theme
                                 required property var modelData
                                 client: modelData
                                 miniature: true
@@ -262,7 +264,7 @@ PanelWindow {
                     }
                     UiText {
                         anchors.centerIn: parent
-                        color: tones.theme.ink
+                        color: ThemeReader.theme.ink
                         font.pixelSize: 25
                         visible: ws.modelData === panel.snapshot.nextId
                         text: "+"
@@ -275,7 +277,7 @@ PanelWindow {
                         height: 7
                         radius: 4
                         property bool activeDot: ws.modelData === panel.snapshot.current
-                        color: ws.active ? tones.theme.accent : activeDot ? tones.theme.ink : tones.theme.line
+                        color: ws.active ? ThemeReader.theme.accent : activeDot ? ThemeReader.theme.ink : ThemeReader.theme.line
                         Behavior on width {
                             NumberAnimation {
                                 duration: 120
@@ -287,7 +289,7 @@ PanelWindow {
                         x: 9
                         y: 6
                         text: ws.modelData
-                        color: tones.theme.ink
+                        color: ThemeReader.theme.ink
                         style: Text.Outline
                         styleColor: "#171724"
                         font.bold: true
@@ -297,11 +299,15 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onEntered: {
+                            if (panel.dragging || panel.lastDrop === ws.modelData) return;
+                            panel.lastDrop = 0;
                             hover.number = ws.modelData;
                             hover.restart();
                         }
-                        onExited: if (hover.number === ws.modelData)
-                            hover.stop()
+                        onExited: {
+                            if (panel.lastDrop === ws.modelData) panel.lastDrop = 0;
+                            if (hover.number === ws.modelData) hover.stop();
+                        }
                         onClicked: panel.enter(ws.modelData)
                     }
                 }
@@ -347,7 +353,7 @@ PanelWindow {
                         easing.type: Easing.OutCubic
                     }
                     WindowPreview {
-                                paletteData: tones.theme
+                        paletteData: ThemeReader.theme
                         id: card
                         client: slot.modelData
                         anchors.centerIn: parent
@@ -395,7 +401,7 @@ PanelWindow {
                             x: parent.width - 42
                             y: 10
                             visible: card.hovered && !!card.surface
-                            color: closeHit.containsMouse ? tones.theme.red : Qt.alpha(tones.theme.surface,.94)
+                            color: closeHit.containsMouse ? ThemeReader.theme.red : Qt.alpha(ThemeReader.theme.surface,.94)
                             UiText {
                                 anchors.centerIn: parent
                                 text: "×"
@@ -417,7 +423,7 @@ PanelWindow {
                             horizontalAlignment: Text.AlignHCenter
                             text: card.client.title
                             opacity: card.hovered ? 1 : 0
-                            color: tones.theme.ink
+                            color: ThemeReader.theme.ink
                             Behavior on opacity {
                                 NumberAnimation {
                                     duration: 90
@@ -429,7 +435,7 @@ PanelWindow {
             }
             UiText {
                 anchors.centerIn: parent
-                color: tones.theme.muted
+                color: ThemeReader.theme.muted
                 visible: !!panel.message || (!!panel.selected && !grid.count)
                 text: panel.message || "Empty workspace"
             }
@@ -439,7 +445,7 @@ PanelWindow {
             x: panel.pointer.x - width / 2
             y: panel.pointer.y - height / 2
             sourceComponent: WindowPreview {
-                                paletteData: tones.theme
+                paletteData: ThemeReader.theme
                 client: panel.dragging || {
                     id: "",
                     app: ""

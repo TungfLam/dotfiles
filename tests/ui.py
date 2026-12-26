@@ -129,3 +129,7 @@ with TemporaryDirectory() as folder:
     (gpu/"power").mkdir()
     (gpu/"power/runtime_status").write_text("suspended")
     assert "64°" not in sample(root)["text"] and "asleep" in sample(root)["tooltip"]
+
+result=sample(cpu="31%",ram="52%",disk=("61%",["/  61%","/home  8%"]))
+assert result["text"].index("31%") < result["text"].index("61%") < result["text"].index("52%")
+assert "/home  8%" in result["tooltip"]

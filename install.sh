@@ -35,7 +35,7 @@ case $mode in
   --dry-run|--apply) ;;
   *) echo 'install.sh [--dry-run|--packages|--sddm|--remove-sddm|--apply]' >&2; exit 2 ;;
 esac
-required=(config/hypr/{hyprland.lua,keys.lua,hosts/default.lua})
+required=(config/hypr/{hyprland.lua,keys.lua,gestures.lua,animations.lua,hosts/default.lua})
 for file in "${required[@]}"; do
   if [[ ! -f $file || ! -r $file || ! -s $file ]]; then
     echo "Thiếu hoặc không đọc được $PWD/$file. Kiểm tra bản dotfiles trước khi áp dụng." >&2
@@ -65,6 +65,12 @@ for name in Clipboard Capture Control Overview PopupFrame UiButton UiText; do
     if [[ $mode == --apply ]]; then unlink "$HOME/$old"; fi
   fi
 done
+if [[ $mode == --apply ]]; then
+  cursor=$(python3 lib/cursors.py)
+  link "$cursor" .local/share/icons/HybridMist
+else
+  echo "Build HybridMist in ~/.local/share/icons"
+fi
 link scripts/desk .local/bin/desk
 while IFS= read -r -d '' file; do
   case $file in
@@ -95,6 +101,7 @@ if [[ $mode == --apply ]]; then
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     "$PWD/scripts/desk" shell >/dev/null 2>&1 &
     hyprctl reload
+    hyprctl setcursor HybridMist 24 || echo 'Cursor will update on next login' >&2
     errors=$(hyprctl configerrors)
     if [[ -n $errors ]]; then
       printf '%s\n' "$errors" >&2

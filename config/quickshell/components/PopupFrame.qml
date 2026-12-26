@@ -12,11 +12,8 @@ PanelWindow {
     property bool centered: false
     property alias body: frame
     property string desk: Quickshell.env("HOME") + "/.local/bin/desk"
-    readonly property var theme: paletteReader.theme
+    readonly property var theme: ThemeReader.theme
     property bool shown: false
-    function refreshPalette() {
-        paletteReader.running = true;
-    }
     property bool persistent: false
     property bool mapped: !persistent
     property string expanded: ""
@@ -38,7 +35,6 @@ PanelWindow {
         mapped = true;
         shown = true;
         restoreFocus();
-        refreshPalette();
     }
     anchors {
         top: true
@@ -62,7 +58,6 @@ PanelWindow {
                 Qt.quit();
         }
     }
-    ThemeReader { id: paletteReader }
     MouseArea {
         id: keyboard
         anchors.fill: parent

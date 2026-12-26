@@ -18,7 +18,6 @@ PopupFrame {
     WlrLayershell.keyboardFocus: picker.visible || !shown ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
     onShownChanged: if (shown) {
         mode = 0;
-        refreshPalette();
         request(["list"]);
     }
     property var pending: null
@@ -55,7 +54,6 @@ PopupFrame {
             if (code !== 0)
                 gallery.message = "Could not update wallpapers";
             else if (command[2] === "set") {
-                gallery.refreshPalette();
                 Qt.callLater(() => gallery.request(["list"]));
             }
         }

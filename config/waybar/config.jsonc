@@ -13,7 +13,7 @@
   "custom/notification": {"exec": "swaync-client -c", "interval": 3, "format": "  {}", "on-click": "swaync-client -t", "on-click-right": "swaync-client -d"},
   "tray": {"spacing": 8, "icon-size": 14},
   "group/links": {"orientation": "horizontal", "modules": ["network", "bluetooth"]},
-  "network": {"format-wifi": "", "tooltip-format-wifi": "{essid} · {signalStrength}%", "format-ethernet": "󰈀", "format-disconnected": "󰤭", "on-click": "~/.local/bin/desk control"},
+  "network": {"format-wifi": "󰤨", "tooltip-format-wifi": "{essid} · {signalStrength}%", "format-ethernet": "󰈀", "format-disconnected": "󰤭", "on-click": "~/.local/bin/desk control"},
   "bluetooth": {"format": "", "format-disabled": "󰂲", "format-off": "󰂲", "format-connected": "󰂱", "on-click": "~/.local/bin/desk control"},
   "wireplumber": {"format": "{icon} {volume}%", "format-icons": ["", "", ""], "format-muted": "󰝟", "on-click": "~/.local/bin/desk control", "on-click-right": "~/.local/bin/desk volume mute", "on-scroll-up": "~/.local/bin/desk volume up", "on-scroll-down": "~/.local/bin/desk volume down"},
   "battery": {"states": {"critical": 15}, "format": "{icon}  {capacity}%", "format-charging": "  {capacity}%", "format-icons": ["", "", "", "", ""], "on-click": "~/.local/bin/desk control"},

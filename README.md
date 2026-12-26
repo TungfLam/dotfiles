@@ -1,8 +1,8 @@
 # Dotfiles Hyprland
 
-Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V6 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
+Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V7 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
 
-## Nâng cấp V6
+## Nâng cấp V7
 
 Sau khi thay đổi đã có trên Git, chạy các lệnh sau từ bản clone trên Arch. Nếu dùng bản nén, giải nén vào thư mục cố định và bỏ qua dòng git pull.
 
@@ -13,7 +13,23 @@ git pull --ff-only
 hyprctl configerrors
 ```
 
-Cài lại theme SDDM theo hướng dẫn dưới đây trước khi đăng xuất. Đăng nhập lại một lần để Waybar và Quickshell đọc cấu hình mới.
+Từ V6 lên V7, đăng xuất và đăng nhập lại một lần để nạp con trỏ, Waybar, Hypridle và tiến trình theo dõi cửa sổ. Giữ nguyên theme SDDM đã cài. Nếu máy đã có `hyprcursor` và `rsvg-convert`, có thể dùng riêng `./update.sh` sau khi đồng bộ mã lên Git.
+
+[Xem Alt + Tab](previews/Switcher.png) · [Kéo cửa sổ](previews/DragPreview.png) · [Menu nguồn](previews/PowerMenu.png) · [Quick Settings](previews/Control.png) · [HybridMist](previews/Cursors.png)
+
+### Cửa sổ và chuột
+
+- Nhấn nhanh Alt + Tab để chuyển ngay. Giữ Alt hơn 120 ms để xem tối đa năm thẻ một lần. Tab, Shift + Tab và phím mũi tên đổi lựa chọn. Thả Alt, Enter hoặc nhấn vào thẻ để xác nhận. Esc hủy. Cửa sổ ẩn có dấu mắt gạch chéo và chỉ hiện lại khi được chọn.
+- Con trỏ giữ nguyên vị trí khi đổi focus. Nếu trỏ ở A và Alt + Tab sang B, bạn có thể di chuột trong A mà vẫn gõ ở B. Bấm A để lấy lại focus hoặc rê sang cửa sổ khác.
+- Super + mũi tên đổi chỗ với ô chung cạnh gần nhất. Với cửa sổ nổi, mỗi bước đi 48 px theo hướng chọn, giữ kích thước và dừng ở mép vùng làm việc.
+- Giữ Super và kéo chuột trái ít nhất 8 px. Thả giữa một cửa sổ để đổi chỗ hoặc trong 1/4 sát cạnh để chia đôi theo hướng mũi tên. Esc hoặc thả ở khoảng trống để hủy. Chỉ khi thả mới thay đổi bố cục. Với lưới có nhiều cách chia hoặc ô quá nhỏ, biểu tượng hai mũi tên báo trước thao tác đổi chỗ. Kích thước thực có thể khác khi ứng dụng giới hạn kích thước tối thiểu.
+- `./install.sh --apply` dựng HybridMist từ các hình vector trong `lib/cursors.py`. Theme có cả Hyprcursor và Xcursor, năm kích thước từ 24 đến 64 px. Cấu hình mặc định dùng 24 px. Các ứng dụng tự vẽ chuột có thể dùng hình riêng.
+
+### Giữ máy thức và menu nguồn
+
+Trong Super + A, bấm cốc cà phê để giữ máy thức tới khi bấm lại hoặc thoát phiên. Cốc sáng màu vàng khi bật. Super + L và khóa trước khi suspend vẫn hoạt động. Nút nguồn mở cùng menu với Super + Esc. Lock và Suspend chạy ngay. Log out, Restart và Power off yêu cầu xác nhận cùng lựa chọn trong bốn giây. Có thể dùng ←, →, Enter và Esc. Super + phím nhân bên bàn phím số chọn sẵn Power off.
+
+### Chụp màn hình
 
 Nếu không hiện bảng chụp trong 1,2 giây, Slurp cho phép kéo vùng chụp trực tiếp. Esc hủy. Chạy `~/.local/bin/desk capture-status` để xem trạng thái IPC và bước gần nhất. Nếu thời gian không đổi khi nhấn phím, kiểm tra `hyprctl configerrors` và thử `~/.local/bin/desk capture` để phân biệt lỗi phím tắt với lỗi mở bảng.
 
@@ -81,7 +97,9 @@ Mặc định dùng màu động và Dark Style. Khi đổi hình nền desktop,
 | Super + E | Thunar |
 | Super (nhấn rồi thả) | Tổng quan, chọn cửa sổ để khôi phục, Esc để thoát |
 | Super + W / Q | Đóng / ẩn cửa sổ |
-| Super + Tab | Chọn hoặc nhập số workspace đích cho cửa sổ |
+| Alt + Tab / Alt + Shift + Tab | Duyệt cửa sổ trong workspace hiện tại, gồm cả cửa sổ ẩn |
+| Super + ← / → / ↑ / ↓ | Đổi chỗ hoặc di chuyển cửa sổ nổi |
+| Super + kéo trái / phải | Xem trước bố cục hoặc di chuyển cửa sổ nổi / thay đổi kích thước |
 | Ctrl + Super + ← / → | Sang workspace liền kề, tạo nếu thiếu. Từ số 1 sang trái tạo số mới sau số lớn nhất |
 | Super + [ / ] | Xếp ô / cửa sổ nổi trên workspace hiện tại |
 | Super + Space | Chuyển bộ gõ qua fcitx5-remote |
@@ -95,7 +113,7 @@ Mặc định dùng màu động và Dark Style. Khi đổi hình nền desktop,
 | Super + Shift + S | Chọn vùng để chụp hoặc quay, dừng nếu đang quay |
 | Ctrl + Shift + Esc | Mission Center |
 | Super + Ctrl + số | Chuyển workspace |
-| Super + Ctrl + Shift + số | Đưa cửa sổ sang workspace |
+| Super + Ctrl + Shift + số | Đưa cửa sổ sang workspace và ở lại workspace hiện tại |
 | Super + cuộn chuột | Workspace trước hoặc sau |
 
 Super + 1 / 2 / 4 / E luôn gửi yêu cầu mở mới. Ứng dụng chỉ cho phép một cửa sổ vẫn có thể dùng lại cửa sổ cũ. Chạy Yazi bằng lệnh `yazi` trong terminal.
@@ -146,7 +164,7 @@ Cấu hình đang dùng được chuyển vào `~/.local/state/hybrid/backup-…
 
 Từ bản clone Git có upstream chạy `./update.sh`. Script chỉ pull fast-forward, kiểm tra, liên kết file mới, tạo lại màu và yêu cầu nạp lại Hyprland và SwayNC trong phiên đang chạy. Git thay đổi file liên kết ngay khi pull. Kiểm tra trước khi push từ máy chính bằng `./tests/check.sh`. Khi đổi danh sách gói, chạy lại `./install.sh --packages`. Khi đổi autostart hoặc dịch vụ nền, đăng xuất rồi đăng nhập lại.
 
-- Super + Return mở terminal mới, Super + W đóng cửa sổ, Alt + Tab quay lại cửa sổ trước. Kiểm tra lỗi bằng `hyprctl configerrors`.
+- Super + Return mở terminal mới, Super + W đóng cửa sổ, Alt + Tab duyệt cửa sổ trong workspace. Kiểm tra lỗi bằng `hyprctl configerrors`.
 - Super + A mở bảng nút nhanh. Chọn mạng Wi-Fi và thiết bị Bluetooth đã ghép đôi ngay trong bảng. Nhập mật khẩu Wi-Fi cá nhân ngay trong bảng. Nút nâng cao mở nmtui, nút ghép đôi mới mở Blueman. Chọn thiết bị âm thanh và chế độ pin trực tiếp trong bảng.
 - Super + Shift + S mở giao diện chọn vùng. Kiểm tra chụp, quay và dừng quay trên từng màn hình. Khi cần dùng Slurp trực tiếp chạy `~/.local/bin/desk shot` hoặc `~/.local/bin/desk record`.
 - Matugen hiện cấp màu cho Waybar, Rofi, Alacritty, SwayNC, Clipboard và Control Center. Hypridle mặc định khóa sau 5 phút. Kiểm tra Super + L và mở khóa trước khi thử suspend.
@@ -194,13 +212,13 @@ Nếu vừa giải nén bản mới vào thư mục riêng, dùng `./tests/check
 
 Nhấn Super rồi thả. Rê chuột lên hình workspace, dùng phím mũi tên hoặc cuộn để chọn. Viền tím là đích, vạch dài là workspace thực. Nhấn Super lần nữa hoặc Enter để vào đích, nhấn Esc để hủy. Nhấn thẳng vào một workspace để vào ngay.
 
-Kéo cửa sổ ở hàng dưới lên một workspace hoặc dấu +. Khi thành công, bảng tiếp tục mở tại đích và cửa sổ ẩn hiện lại. Thả ngoài vùng đích để hủy. Nhấn vào cửa sổ để chuyển đến nó. Biểu tượng mắt gạch chéo đánh dấu cửa sổ ẩn. Khi không lấy được khung hình, bảng dùng biểu tượng hoặc tên ứng dụng.
+Kéo cửa sổ ở hàng dưới lên một workspace hoặc dấu +. Bảng vẫn ở workspace nguồn. Cửa sổ ẩn được khôi phục ở đích. Thả ngoài vùng đích để hủy. Nhấn vào cửa sổ để chuyển đến nó. Biểu tượng mắt gạch chéo đánh dấu cửa sổ ẩn. Khi không lấy được khung hình, bảng dùng biểu tượng hoặc tên ứng dụng.
 
 ### Quick Settings và Waybar
 
 Super + A mở hoặc đóng bảng đang chạy nền. Nút mũi tên cạnh âm lượng, Wi-Fi, Bluetooth và Power Mode mở lựa chọn ngay dưới hàng. Nhấn loa để tắt tiếng. Nhập mật khẩu Wi-Fi cá nhân rồi nhấn Enter. Các tùy chọn nâng cao và ghép đôi thiết bị mới dùng ứng dụng riêng.
 
-Đồng hồ ở giữa. CPU, RAM, lưu lượng tải xuống và tải lên cập nhật mỗi giây. Nhiệt độ CPU và từng GPU xuất hiện khi có cảm biến hwmon đọc được. Tải GPU hiện trực tiếp khi driver xuất `gpu_busy_percent`. Thứ tự là CPU, RAM, dGPU, iGPU. Thiết bị chưa phân loại ghi GPU, chỉ số thiếu ghi —. GPU đang ngủ được bỏ qua để tiết kiệm pin.
+Đồng hồ ở giữa. CPU, RAM, lưu lượng tải xuống và tải lên cập nhật mỗi giây. Nhiệt độ CPU và từng GPU xuất hiện khi có cảm biến hwmon đọc được. Tải GPU hiện trực tiếp khi driver xuất `gpu_busy_percent`. Thứ tự là CPU, dung lượng đã dùng trên `/`, RAM, dGPU, iGPU. Ổ đĩa cập nhật mỗi 10 giây. Rê chuột để xem dung lượng theo GiB, gồm cả `/home` nếu nằm trên thiết bị khác. Thiết bị chưa phân loại ghi GPU, chỉ số thiếu ghi —. GPU đang ngủ được bỏ qua để tiết kiệm pin.
 
 ### Clipboard
 
@@ -212,7 +230,7 @@ Nút ghim giữ nguyên dữ liệu, kể cả ảnh và văn bản nhiều dòn
 
 ### Kiểm thử và ảnh mẫu
 
-Chạy `python3 tests/render.py /tmp/hybrid-ui` với Qt 6 để dựng thử ở 1366×768 và 1920×1080. Các ảnh dưới đây dùng dữ liệu mẫu và chế độ dự phòng khi không có khung hình Wayland. Xem thêm [quy trình thiết kế và nguồn tham khảo](skills/hyprland-desktop-design/SKILL.md).
+Chạy `python3 tests/render.py /tmp/hybrid-ui` với Qt 6 để dựng thử ở 1366×768, 1920×1080 và 2560×1440. Các ảnh dưới đây dùng dữ liệu mẫu và chế độ dự phòng khi không có khung hình Wayland. Xem thêm [quy trình thiết kế và nguồn tham khảo](skills/hyprland-desktop-design/SKILL.md).
 
 [Overview](previews/Overview.png) · [Quick Settings](previews/Control.png) · [Wi-Fi](previews/Wifi.png) · [Clipboard](previews/Clipboard.png)
 
@@ -220,3 +238,11 @@ Chạy `python3 tests/render.py /tmp/hybrid-ui` với Qt 6 để dựng thử �
 ### Tham khảo V5
 
 Cấu hình animation dựa trên [mẫu Lua của Hyprland 0.57.2](https://github.com/hyprwm/Hyprland/blob/v0.57.2/example/hyprland.lua). Phần chuyển ảnh và đồng bộ nền đăng nhập tham khảo [ML4W](https://github.com/mylinuxforwork/dotfiles/blob/main/CHANGELOG.md).
+
+### Kiểm tra V7 trên Arch
+
+Chạy `hyprctl configerrors` sau khi đăng nhập. Mở hai terminal trùng tên và một trình duyệt. Thử chuyển focus qua lại, di chuột trong cửa sổ cũ, bấm vào nó, rồi thử với một cửa sổ ẩn. Thử cả kéo sát cạnh và kéo lên thumbnail workspace trống. Kiểm tra thêm chế độ nổi và vị trí con trỏ sau khi chuyển workspace.
+
+Bật Caffeine rồi kiểm tra `systemd-inhibit --list` có một dòng Hybrid cho idle. Chờ hơn năm phút, kiểm tra Super + L trước khi thử suspend. Tắt Caffeine và kiểm tra dòng này biến mất. Bộ kiểm tra cục bộ dùng dịch vụ mô phỏng cho các thao tác này.
+
+Tham khảo [trình chuyển cửa sổ GNOME](https://gitlab.gnome.org/GNOME/gnome-shell/-/blob/main/js/ui/altTab.js) cho cách duyệt và xác nhận, [dispatcher Lua của Hyprland](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/config/lua/bindings/LuaBindingsDispatchers.cpp) cho `follow=false`, [Dwindle](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/layout/algorithm/tiled/dwindle/DwindleAlgorithm.cpp) cho hướng chia ô và [Hypridle](https://wiki.hypr.land/hypr-ecosystem/user/hypridle/) cho Caffeine.

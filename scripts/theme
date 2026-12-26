@@ -34,7 +34,7 @@ fi
 gtk=Adwaita
 prefer=0
 if [[ $mode == dark ]]; then gtk=Adwaita-dark; prefer=1; fi
-printf '[Settings]\ngtk-theme-name=%s\ngtk-application-prefer-dark-theme=%s\ngtk-font-name=Inter 10\n' "$gtk" "$prefer" > gtk.ini
+printf '[Settings]\ngtk-theme-name=%s\ngtk-application-prefer-dark-theme=%s\ngtk-font-name=Inter 10\ngtk-cursor-theme-name=HybridMist\ngtk-cursor-theme-size=24\n' "$gtk" "$prefer" > gtk.ini
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
   if [[ $old_mode != "$mode" || ! -f applied-mode || $(cat applied-mode) != "$mode" ]]; then
     gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" || :

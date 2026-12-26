@@ -1,6 +1,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
+import "drag"
 import "control"
 import "overview"
 import "clipboard"
@@ -32,23 +34,50 @@ ShellRoot {
         id: historyPanel
         onClipboardRequested: historyPanel.toggle()
     }
-    function showClipboard() {
-        if (settings.shown)
-            settings.dismiss();
-        if (gallery.shown)
-            gallery.dismiss();
-        if (overviewPanel.shown)
-            overviewPanel.closeView();
-        historyPanel.toggle();
-    }
+    PowerMenu { id: powerMenu }
+    Switcher { id: switcher }
+    DragPreview { id: drag }
     Capture { id: selector }
+    function closeOthers(keep) {
+        for (const panel of [settings,gallery,historyPanel,powerMenu])
+            if (panel !== keep && panel.shown) panel.dismiss()
+        if (overviewPanel !== keep && overviewPanel.shown) overviewPanel.closeView()
+        if (switcher !== keep && switcher.active) switcher.cancel()
+        if (drag !== keep && drag.active) drag.cancel()
+    }
+    function showClipboard() {
+        closeOthers(historyPanel)
+        historyPanel.toggle()
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (drag.active && ["workspacev2","closewindow","openwindow","movewindowv2","configreloaded"].includes(event.name))
+                drag.cancel()
+            if (event.name !== "custom" || !event.data.startsWith("hybrid:") || selector.active) return
+            const [,action,a,b] = event.data.split(":")
+            switch (action) {
+            case "step":
+                if (!switcher.active) shell.closeOthers(switcher)
+                switcher.step(Number(a))
+                break
+            case "commit": switcher.commit(); break
+            case "drag": shell.closeOthers(drag); drag.begin(Number(a),Number(b)); break
+            case "point": drag.updatePoint(Number(a),Number(b)); break
+            case "drop": drag.finish(); break
+            case "cancel": switcher.cancel(); drag.cancel(); break
+            }
+        }
+    }
     IpcHandler {
+        target: "hybrid"
+        function power(mode: string): void {
+            shell.closeOthers(powerMenu)
+            powerMenu.open(mode === "shutdown")
+        }
         function capture(id: string): string {
             if (Number(id) <= Date.now()) return "expired"
-            if (historyPanel.shown) historyPanel.dismiss()
-            if (gallery.shown) gallery.dismiss()
-            if (settings.shown) settings.dismiss()
-            if (overviewPanel.shown) overviewPanel.closeView()
+            shell.closeOthers(selector)
             return selector.open(id)
         }
         function captureState(id: string): string {
@@ -57,36 +86,9 @@ ShellRoot {
         function cancelCapture(id: string): void {
             if (selector.token === id) selector.cancel()
         }
-        function clipboard(): void {
-            shell.showClipboard();
-        }
-        target: "hybrid"
-        function wallpaper(): void {
-            if (historyPanel.shown)
-                historyPanel.dismiss();
-            if (settings.shown)
-                settings.dismiss();
-            if (overviewPanel.shown)
-                overviewPanel.closeView();
-            gallery.toggle();
-        }
-        function overview(): void {
-            if (historyPanel.shown)
-                historyPanel.dismiss();
-            if (gallery.shown)
-                gallery.dismiss();
-            if (settings.shown)
-                settings.dismiss();
-            overviewPanel.toggle();
-        }
-        function control(): void {
-            if (historyPanel.shown)
-                historyPanel.dismiss();
-            if (gallery.shown)
-                gallery.dismiss();
-            if (overviewPanel.shown)
-                overviewPanel.closeView();
-            settings.toggle();
-        }
+        function clipboard(): void { shell.showClipboard() }
+        function wallpaper(): void { shell.closeOthers(gallery); gallery.toggle() }
+        function overview(): void { shell.closeOthers(overviewPanel); overviewPanel.toggle() }
+        function control(): void { shell.closeOthers(settings); settings.toggle() }
     }
 }

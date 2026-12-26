@@ -14,7 +14,6 @@ Scope {
         if (Number(id) <= Date.now()) return "expired"
         token = id
         state = "opening"
-        tones.running = true
         expiry.restart()
         return "opening"
     }
@@ -34,7 +33,6 @@ Scope {
         interval: Math.max(1,Number(controller.token)-Date.now())
         onTriggered: if (controller.state === "opening") controller.state = "failed"
     }
-    ThemeReader { id: tones }
     Variants {
         model: Quickshell.screens
 
@@ -90,7 +88,7 @@ Scope {
                     width: 2 * Math.floor(Math.abs(selection.origin.x - selection.end.x) / 2)
                     height: 2 * Math.floor(Math.abs(selection.origin.y - selection.end.y) / 2)
                     color: "transparent"
-                    border.color: tones.theme.accent
+                    border.color: ThemeReader.theme.accent
                     border.width: 2
                 }
 
@@ -115,7 +113,7 @@ Scope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 22
-                color: tones.theme.base
+                color: ThemeReader.theme.base
                 radius: 10
                 width: 418
                 height: 58
@@ -129,7 +127,7 @@ Scope {
                         width: 114
                         height: 38
                         verticalAlignment: Text.AlignVCenter
-                        color: tones.theme.ink
+                        color: ThemeReader.theme.ink
                         text: region.width && region.height ? region.width + " × " + region.height : "Select area"
                     }
 
@@ -142,12 +140,12 @@ Scope {
                             width: 82
                             height: 38
                             radius: 7
-                            color: tones.theme.accent
+                            color: ThemeReader.theme.accent
 
                             Text {
                                 anchors.centerIn: parent
                                 text: parent.modelData[0]
-                                color: tones.theme.base
+                                color: ThemeReader.theme.base
                             }
 
                             MouseArea {

@@ -22,7 +22,7 @@ with TemporaryDirectory() as tmp:
     assert (Path(tmp)/"floating-2").exists()
     data["activeworkspace"]["id"]=2
     main("hide")
-    assert "special:hidden-2" in calls[-1] and "silent=true" in calls[-1]
+    assert "special:hidden-2" in calls[-1] and "follow=false" in calls[-1]
     client["workspace"]=dict(id=-99,name="special:hidden-2")
     out=io.StringIO()
     with redirect_stdout(out):
@@ -44,7 +44,7 @@ with TemporaryDirectory() as tmp:
             client["workspace"] = dict(id=5, name="5")
     main.__globals__["dispatch"] = dispatch
     main("move-to", "0xabc", "5")
-    assert calls[-1] == "window.move({window='address:0xabc',workspace=5,silent=true})"
+    assert calls[-1] == "window.move({window='address:0xabc',workspace=5,follow=false})"
     with redirect_stdout(io.StringIO()) as output:
         main("overview-data")
     state = json.loads(output.getvalue())
@@ -55,3 +55,43 @@ with TemporaryDirectory() as tmp:
         raise AssertionError("ignored failed dispatch")
     except RuntimeError:
         pass
+
+    # Duplicate titles and hidden windows stay distinct. Exclude other workspaces.
+    from unittest.mock import patch
+    client.update(at=[12,54], size=[600,540],monitor=0,focusHistoryID=0)
+    client["workspace"]=dict(id=2,name="2")
+    peer = dict(client,address="0xbbb",at=[626,54],focusHistoryID=3)
+    hidden = dict(client,address="0xccc",workspace=dict(id=-4,name="special:hidden-2"),focusHistoryID=1)
+    elsewhere = dict(peer,address="0xddd",workspace=dict(id=3,name="3"))
+    data["clients"] = [peer,elsewhere,hidden,client]
+    with redirect_stdout(io.StringIO()) as output:
+        main("switch-data")
+    items=json.loads(output.getvalue())["windows"]
+    assert [w["id"] for w in items]==["0xabc","0xccc","0xbbb"] and items[1]["hidden"]
+    calls.clear()
+    main("focus","0xccc","3")
+    main("nudge","left")
+    main("drop","0xabc","0xddd","swap")
+    main("drop","0xabc","0xccc","swap")
+    assert not calls
+    main("nudge","right")
+    assert calls==["window.swap({window='address:0xabc',target='address:0xbbb'})"]
+    with patch("subprocess.run") as execute:
+        for zone, direction in zip(("left","right","top","bottom"),"lrud"):
+            main("drop","0xabc","0xbbb",zone)
+            cmd=execute.call_args.args[0]
+            assert cmd[:2]==["hyprctl","eval"]
+            assert cmd[2].index("action='set'") < cmd[2].index("preselect "+direction) < cmd[2].index("action='unset'")
+    client.update(floating=True)
+    data["monitors"]=[dict(id=0,x=0,y=0,width=1280,height=720,reserved=[0,42,0,0],scale=1)]
+    main("nudge","up")
+    assert "x=12,y=54" in calls[-1]
+    main("nudge","right")
+    assert "x=60,y=54" in calls[-1]
+    client["at"]=[650,54]
+    main("nudge","right")
+    assert "x=668,y=54" in calls[-1]
+    count=len(calls)
+    client["fullscreen"]=1
+    main("nudge","left")
+    assert len(calls)==count

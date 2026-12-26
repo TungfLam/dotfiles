@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory() as temp:
     for model,label in [("userModel","core"),("sessionModel","Hyprland")]:
         greeter=greeter.replace(model+".lastIndex","0").replace("model:"+model,'model:[{name:"'+label+'"}]')
     (folder/"Sddm.qml").write_text(greeter.replace("sddm.canReboot","true").replace("sddm.canPowerOff","true"))
+    shutil.copy("config/quickshell/drag/Layout.js",folder)
+    (folder/"qmldir").write_text("singleton ThemeReader 1.0 ThemeReader.qml\n")
     for path in Path("config/quickshell").glob("*/*.qml"):
         if path.parent.name == "services":
             continue
@@ -52,6 +54,14 @@ with tempfile.TemporaryDirectory() as temp:
                .replace('ToplevelManager.toplevels.values','[]')
                .replace('Quickshell.iconPath(client.app, true) || Quickshell.iconPath(client.app.toLowerCase(), true)',
                         'client.app ? "file:///usr/share/icons/Papirus/48x48/apps/"+(client.app==="Alacritty"?client.app:client.app.toLowerCase())+".svg" : ""' if Path("/usr/share/icons/Papirus/48x48/apps/Alacritty.svg").exists() else '""'))
+        src=src.replace('import "../overview"', '')
+        if path.name in ("Switcher.qml","PowerMenu.qml","DragPreview.qml"):
+            src=src.replace("id: panel","id: panel; property var sent: []").replace("id: menu","id: menu; property var sent: []")
+            src=src.replace("Quickshell.execDetached(","sent.push(")
+        if path.name=="ThemeReader.qml":
+            src=src.split("    FileView {")[0].replace("Singleton {","Item {")+"}\n"
+        if path.name=="DragPreview.qml":
+            src=re.sub(r"^    mask:.*|^        screen = .*","",src,flags=re.M)
         if path.name=="Capture.qml":
             src=src.replace("Scope {","Item { anchors.fill:parent").replace("Variants {","Repeater {").replace("Quickshell.screens","[{x:0,y:0}]")
             src=re.sub(r"^ +(?:screen:|WlrLayershell|exclusionMode:|onBackingWindowVisibleChanged:).*","",src,flags=re.M)
@@ -72,7 +82,7 @@ Window {
     color:"#161621"
     property var frame
     property var fixture:({
-        stats:{host:"Vostro",profile:"balanced",dark:true,level:84,dynamic:true},profileNames:{balanced:"Balanced"},
+        stats:{caffeine:true,host:"Vostro",profile:"balanced",dark:true,level:84,dynamic:true},profileNames:{balanced:"Balanced"},
         volume:42, muted:false,bt:true,wifi:true,ssid:{name:"Studio 5G"},battery:{isPresent:true,percentage:.89},
         message:"",passwordNetwork:args[0]==="Password"?{}:null,networks:[{name:"Studio 5G",active:true},{name:"Home"},{name:"Guest"},{name:"Workshop"},{name:"Studio"}],
         paired:[{name:"Headphones"}],outputs:[{name:"Speakers"}],profiles:[{name:"Balanced"}],resetNetwork:()=>{}
@@ -85,6 +95,7 @@ Window {
             else if (args[0]==="Capture") setSource("Capture.qml")
             else if (args[0]==="Sddm") setSource("Sddm.qml")
             else if (args[0]==="Wallpapers") setSource("Wallpapers.qml",{items:WALL_FIXTURE})
+            else if (["DragPreview","PowerMenu","Switcher"].includes(args[0])) setSource(args[0]+".qml")
             else if (args[0]==="Overview") setSource("Overview.qml")
             else if (args[0]==="Clipboard") setSource("Clipboard.qml")
             else setSource("Control.qml",{system:win.fixture})
@@ -99,7 +110,51 @@ Window {
                 item.open(String(Date.now()+1200))
                 win.frame=item
             } else if (["Sddm","LockPreview"].includes(args[0])) win.frame=item
-            else if (args[0]==="Overview") {
+            else if (args[0]==="PowerMenu") {
+                item.open(true)
+                item.choose(4)
+                if (item.armed!==4 || !item.shown) Qt.exit(16)
+                item.choose(4)
+                if (item.shown || item.sent.length!==1 || item.sent[0][2]!=="Power off") Qt.exit(24)
+                item.open(false)
+                item.selected=1
+                if (item.armed!==-1) Qt.exit(17)
+                win.frame=item.body
+            } else if (args[0]==="Switcher") {
+                const windows=["Alacritty","Firefox","Thunar","Alacritty","Code","Loupe"].map((app,i)=>({
+                    app:app,title:["Terminal","Firefox","Home","Server","Editor","Photos"][i],id:"0x"+i,ws:1,hidden:i===3
+                }))
+                item.step(1)
+                item.commit()
+                item.acceptSnapshot({windows:windows,current:1,active:"0x0"})
+                item.commit()
+                if (item.shown || item.sent.length!==1 || item.sent[0][2]!=="0x1") Qt.exit(25)
+                item.step(-1)
+                item.acceptSnapshot({windows:windows,current:1,active:"0x0"})
+                if (item.selected!==5) Qt.exit(18)
+                item.step(1)
+                item.step(1)
+                if (item.selected!==1) Qt.exit(19)
+                win.frame=item.body
+            } else if (args[0]==="DragPreview") {
+                const w=win.width/2,h=win.height/2
+                const windows=["Alacritty","Firefox","Thunar"].map((app,i)=>({
+                    app:app,title:app,id:"0x"+i,ws:1,hidden:false,monitor:1,
+                    at:[i===0?12:w+7,i===2?h+7:12],size:[w-19,i===0?h*2-24:h-19]
+                }))
+                item.begin(40,40)
+                item.updatePoint(w*1.5,h*.5)
+                item.finish()
+                item.acceptSnapshot({windows:windows,current:1,monitors:[{id:1,x:0,y:0}]})
+                if (item.active || item.sent.length!==1 || item.sent[0][4]!=="swap") Qt.exit(26)
+                item.begin(40,40)
+                item.acceptSnapshot({windows:windows,current:1,monitors:[{id:1,x:0,y:0}]})
+                item.updatePoint(w*1.5,h*.5)
+                if (item.plan.zone!=="swap") Qt.exit(20)
+                item.updatePoint(w+15,h*1.5)
+                if (item.plan.zone!=="left" || item.plan.boxes["0x1"].w!==2*w-24) Qt.exit(21)
+                win.frame=item
+            } else if (args[0]==="Overview") {
                 item.toggle()
                 const windows=["Alacritty","Firefox","Thunar","Alacritty","Code"].map((app,i)=>({
                     app:app,title:"Test",id:"0x"+i,ws:i===4?2:1,hidden:i===3,
@@ -154,6 +209,10 @@ Window {
                     if (ld.item.destination!==3) {Qt.exit(6);return}
                     ld.item.drop()
                     ld.item.closeView()
+                    if (ld.item.selected!==1) Qt.exit(22)
+                } else if (args[0]==="DragPreview" || args[0]==="Switcher") {
+                    ld.item.cancel()
+                    if (ld.item.active) Qt.exit(23)
                 } else if (args[0]!=="Capture" && args[0]!=="Sddm" && args[0]!=="Clipboard" && args[0]!=="LockPreview") {
                     ld.item.toggle()
                     if (ld.item.shown) {Qt.exit(7);return}
@@ -166,7 +225,7 @@ Window {
     env=dict(os.environ,QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
              QT_LOGGING_RULES="*.warning=true;*.critical=true")
     for width,height in [(1366,768),(1920,1080),(2560,1440)]:
-        for name in ["LockPreview","Sddm","Capture","Wallpapers","Control","Wifi","Password","Clipboard","Overview"]:
+        for name in ["Switcher","PowerMenu","DragPreview","LockPreview","Sddm","Capture","Wallpapers","Control","Wifi","Password","Clipboard","Overview"]:
             proc = subprocess.run([qml,"Test.qml","--",name,str(width),str(height)],env=env,
                                   cwd=temp,timeout=5,capture_output=True,text=True)
             if proc.returncode or ".qml:" in proc.stderr:

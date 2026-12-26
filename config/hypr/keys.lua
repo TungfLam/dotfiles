@@ -1,6 +1,6 @@
 local d = hl.dsp
 for key, cmd in pairs({
-    ["SUPER + Q"]="hide", ["SUPER + Tab"]="move",
+    ["SUPER + Q"]="hide",
     ["SUPER + CTRL + Left"]="left", ["SUPER + CTRL + Right"]="right",
     ["SUPER + bracketleft"]="tile", ["SUPER + bracketright"]="float",
     ["SUPER + KP_Multiply"]="shutdown",
@@ -22,11 +22,10 @@ end
 for i = 1, 10 do
     local key = i % 10
     hl.bind("SUPER + CTRL + " .. key, d.focus({workspace=i}))
-    hl.bind("SUPER + CTRL + SHIFT + " .. key, d.window.move({workspace=i}))
+    hl.bind("SUPER + CTRL + SHIFT + " .. key, d.window.move({workspace=i,follow=false}))
 end
 hl.bind("SUPER + mouse_down", d.focus({workspace="e+1"}))
 hl.bind("SUPER + mouse_up", d.focus({workspace="e-1"}))
-hl.bind("SUPER + mouse:272", d.window.drag(), {mouse=true})
 hl.bind("SUPER + mouse:273", d.window.resize(), {mouse=true})
 for key, action in pairs({
     AudioRaiseVolume="up", AudioLowerVolume="down", AudioMute="mute"
@@ -37,4 +36,7 @@ end
 for key, action in pairs({MonBrightnessUp="raise", MonBrightnessDown="lower"}) do
     hl.bind("XF86"..key, d.exec_cmd("swayosd-client --brightness "..action), {repeating=true})
 end
-hl.bind("ALT + Tab", d.focus({last=true}))
+for _, key in ipairs({"Left", "Right", "Up", "Down"}) do
+    hl.bind("SUPER + "..key, d.exec_cmd("$HOME/.local/bin/desk nudge "..key:lower()), {repeating=true})
+end
+require("gestures")

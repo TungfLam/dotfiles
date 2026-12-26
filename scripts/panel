@@ -2,7 +2,23 @@
 set -u
 export LC_ALL=C
 bt() { timeout 3 bluetoothctl "$@"; }
+unit="hybrid-caffeine-${HYPRLAND_INSTANCE_SIGNATURE:-none}.service"
+awake() { systemctl --user is-active --quiet "$unit"; }
 case $1 in
+caffeine)
+  socket="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+  if awake; then exec systemctl --user stop "$unit"; fi
+  [[ -d ${socket%/*} ]] || exit 1
+  # Socket EOF releases the inhibitor even when the user manager lingers.
+  systemd-run --quiet --user --collect --unit="$unit" systemd-inhibit \
+    --what=idle --mode=block --who=Hybrid --why=Caffeine python3 -c '
+import socket, sys
+with socket.socket(socket.AF_UNIX) as stream:
+    stream.connect(sys.argv[1])
+    while stream.recv(16384):
+        pass' "$socket" || exit 1
+  sleep .12
+  awake ;;
 temperature)
   for sensor in /sys/class/hwmon/hwmon*; do
     case $(cat "$sensor/name" 2>/dev/null) in
@@ -14,13 +30,13 @@ temperature)
 set-profile)
   case $2 in balanced|power-saver|performance) exec powerprofilesctl set "$2" ;; *) exit 2 ;; esac ;;
 settings)
-  jq -n --arg appearance "$(cat "$cache/appearance" 2>/dev/null)" --arg level "$(brightnessctl -m | cut -d, -f4 | tr -d %)" \
+  jq -n --arg caffeine "$(awake && echo yes)" --arg appearance "$(cat "$cache/appearance" 2>/dev/null)" --arg level "$(brightnessctl -m | cut -d, -f4 | tr -d %)" \
     --arg host "$(cat /sys/class/dmi/id/product_name 2>/dev/null || uname -n)" \
     --arg profiles "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p')" \
     --arg profile "$(powerprofilesctl get)" --arg night "$(pgrep -u "$UID" -x hyprsunset)" \
     --arg dnd "$(swaync-client -D)" --arg dark "$([[ ! -f $cache/light ]] && echo yes)" \
     --arg dynamic "$([[ ! -f $cache/static ]] && echo yes)" \
-    '{appearance:$appearance,host:$host,profiles:($profiles|split("\n")),profile:$profile,night:($night!=""),
+    '{caffeine:($caffeine=="yes"),appearance:$appearance,host:$host,profiles:($profiles|split("\n")),profile:$profile,night:($night!=""),
       dnd:($dnd=="true"),dark:($dark=="yes"),dynamic:($dynamic=="yes"),level:($level|tonumber? // null)}' ;;
 state)
   read -r cpu idle < <(awk '/^cpu /{printf "%.0f %.0f\n",$2+$3+$4+$5+$6+$7+$8+$9,$5+$6;exit}' /proc/stat)

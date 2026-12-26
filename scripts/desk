@@ -37,17 +37,28 @@ overview|control|wallpaper|clipboard)
   echo "Hybrid shell IPC unavailable: $1" >&2
   notify-send "Desktop unavailable" "Could not open $1"
   exit 1 ;;
-hide|move-to|move|tile|float|workspace|left|right|focus|overview-data|watch) exec python3 "$here/../lib/windows.py" "$@" ;;
+hide|move-to|nudge|drop|switch-data|cycle|tile|float|workspace|left|right|focus|overview-data|watch) exec python3 "$here/../lib/windows.py" "$@" ;;
 clock) exec python3 "$here/../lib/clock.py" ;;
-shutdown)
-  choice=$(printf 'Cancel\nPower off\n' | menu 'Confirm power off')
-  if [[ $choice == 'Power off' ]]; then exec systemctl poweroff; fi ;;
+power|shutdown)
+  if timeout .6 qs ipc -p "$shell" call hybrid power "$1" 2>/dev/null; then exit; fi
+  choice="Power off"
+  if [[ $1 == power ]]; then
+    choice=$(printf '%s\n' 'Lock' 'Suspend' 'Log out' 'Restart' 'Power off' | menu Power) || exit 0
+  fi
+  case "$choice" in
+    Lock|Suspend) ;;
+    *) [[ $(printf 'Cancel\n%s\n' "$choice" | menu Confirm) == "$choice" ]] || exit 0 ;;
+  esac
+  exec "$here/desk" power-action "$choice" ;;
 start)
   "$here/desk" watch &
   launch_shell
   # Restore the wallpaper and its palette together once awww is ready.
   dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || :
   systemctl --user start hyprpolkitagent.service &
+  gsettings set org.gnome.desktop.interface cursor-theme HybridMist || :
+  gsettings set org.gnome.desktop.interface cursor-size 24 || :
+  hyprctl setcursor HybridMist 24 || :
   for cmd in waybar swaync swayosd-server hypridle awww-daemon; do "$cmd" & done
   mkdir -p "$HOME/Pictures/Wallpapers"
   "$here/desk" walls restore &
@@ -94,14 +105,14 @@ lock)
   else
     hyprlock
   fi ;;
-power)
-  choice=$(printf '%s\n' 'Lock' 'Suspend' 'Log out' 'Restart' 'Power off' | menu Power)
-  case "$choice" in
+power-action)
+  case "$2" in
     Lock) exec "$here/desk" lock ;;
     Suspend) exec systemctl suspend ;;
     'Log out') exec hyprctl dispatch 'hl.dsp.exit()' ;;
-    'Restart') exec systemctl reboot ;;
+    Restart) exec systemctl reboot ;;
     'Power off') exec systemctl poweroff ;;
+    *) exit 2 ;;
   esac ;;
 theme)
   shift
@@ -135,7 +146,7 @@ volume)
   esac
   value=$(LC_ALL=C wpctl get-volume "$sink" | awk '/MUTED/{print "Muted";next}{printf "%.0f%%",$2*100}')
   swayosd-client --custom-message "Volume  $value" || notify-send -t 900 "Volume  $value" ;;
-settings|state|devices|radio|connect|temperature|set-profile) exec "$here/panel" "$@" ;;
+caffeine|settings|state|devices|radio|connect|temperature|set-profile) exec "$here/panel" "$@" ;;
 brightness) exec brightnessctl -n 1 set "$2" ;;
 
 status)

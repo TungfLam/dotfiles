@@ -93,6 +93,9 @@ ln -sfn "$tmp/missing" "$HOME/.config/hypr/hyprland.lua"
 ./install.sh --apply >/dev/null
 [[ $HOME/.config/hypr/hyprland.lua -ef config/hypr/hyprland.lua ]]
 python3 tests/windows.py
+lua tests/gestures.lua
+python3 tests/cursors.py
+python3 tests/session.py
 python3 tests/ui.py
 cat > "$tmp/bin/hyprlock" <<'STUB'
 #!/bin/bash

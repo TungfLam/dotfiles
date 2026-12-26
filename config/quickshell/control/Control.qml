@@ -97,7 +97,6 @@ PopupFrame {
             if (code !== 0)
                 panel.system.message = "Cannot change setting";
             panel.system.refresh();
-            panel.refreshPalette();
         }
     }
     Timer {
@@ -117,7 +116,7 @@ PopupFrame {
         }
         UiText {
             y: 27
-            width: parent.width - 130
+            width: parent.width - 176
             font.pixelSize: 12
             color: panel.system.message ? panel.theme.red : panel.theme.muted
             text: panel.system.message || (panel.info.host || "Desktop") + (panel.system.battery && panel.system.battery.isPresent ? "  ·  " + Math.round(panel.system.battery.percentage * 100) + "%" : "")
@@ -126,6 +125,16 @@ PopupFrame {
             anchors.right: parent.right
             spacing: 7
             y: 3
+            UiButton {
+                tones: panel.theme
+                glyph: ""
+                tint: tones.gold
+                selected: !!panel.info.caffeine
+                ToolTip.visible: coffeeHover.hovered
+                ToolTip.text: selected ? "Caffeine · Keep awake until logout" : "Caffeine · Off"
+                HoverHandler { id: coffeeHover }
+                onChosen: panel.run(["caffeine"])
+            }
             UiButton {
                 tones: panel.theme
                 glyph: "󰹑"

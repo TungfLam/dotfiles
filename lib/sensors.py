@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import re
 import time
+import shutil
+import subprocess
 
 
 def read(path):
@@ -58,10 +60,37 @@ def gpu_kind(device):
     return "GPU"
 
 
-def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None):
+def storage():
+    lines = []
+    ratio = "—"
+    for mount in ("/", "/home"):
+        try:
+            if mount == "/home" and Path(mount).stat().st_dev == Path("/").stat().st_dev:
+                continue
+            total, used, free = shutil.disk_usage(mount)
+            percent = f"{100*used/max(1,total):.0f}%"
+            if mount == "/":
+                ratio = percent
+            lines.append(f"{mount}  {percent} · {used/2**30:.1f} / {total/2**30:.1f} GiB")
+        except OSError:
+            continue
+    return ratio, lines
+
+
+def narrow_bar():
+    try:
+        monitors = json.loads(subprocess.check_output(["hyprctl","-j","monitors"],timeout=1))
+        return any(m["width"]/m["scale"] <= 1450 for m in monitors)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return False
+
+
+def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None,disk=None,compact=False):
     values=[]
     tips=[]
     def add(text,name):
+        if compact:
+            text=text.replace("  "," ").replace(" | ","|")
         if colors:
             text=f"<span foreground='{colors[name]}'>{text}</span>"
         values.append(text)
@@ -73,8 +102,11 @@ def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None):
                 heat=result
                 break
     add(f"  {cpu} | {heat}","blue")
+    used, lines = disk or storage()
+    add(f"  {used}","pink")
     add(f"  {ram}","accent")
     tips.extend([f"CPU  {cpu} · {heat}", f"RAM  {ram}"])
+    tips.extend(lines)
     cards = sorted({(card/"device").resolve() for card in (root/"drm").glob("card*")
                     if re.fullmatch(r"card\d+", card.name) and (card/"device").exists()})
     for device in sorted(cards,key=lambda d:{"dGPU":0,"iGPU":1,"GPU":2}[gpu_kind(d)]):
@@ -94,21 +126,37 @@ def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None):
         tips.append(f"{label}  {device.name} · {usage} · {heat}")
     if any("—" in line for line in tips):
         tips.append("—  Driver reading unavailable")
-    return {"text":"   ".join(values),"tooltip":"\n".join(tips)}
+    return {"text":("  " if compact else "   ").join(values),"tooltip":"\n".join(tips)}
 
 
 if __name__ == "__main__":
     proc=Path("/proc")
     previous=cpu_ticks(proc)
+    compact=narrow_bar()
+    refresh_disk=0
+    previous_colors=None
+    from palette import blend
     try:
         while True:
             start=time.monotonic()
+            if start>=refresh_disk:
+                disk=storage()
+                refresh_disk=start+10
             current=cpu_ticks(proc)
             try:
                 colors=json.loads(read(Path.home()/".cache/hybrid/theme.json"))
             except ValueError:
                 colors=None
-            print(json.dumps(sample(cpu=percent(current,previous),ram=memory(proc),colors=colors)),flush=True)
+            reading = sample(cpu=percent(current,previous),ram=memory(proc),colors=colors,disk=disk,compact=compact)
+            # Pango markup overrides CSS. Reuse this sample for the whole fade.
+            if colors and previous_colors and colors != previous_colors:
+                for i in range(12):
+                    values = {colors[k]:blend(previous_colors.get(k,v),v,i/12) for k,v in colors.items()}
+                    text = re.sub(r"#[a-fA-F0-9]{6}",lambda m:values.get(m[0],m[0]),reading["text"])
+                    print(json.dumps(dict(reading,text=text)),flush=True)
+                    time.sleep(max(0,start+.8*(i+1)/12-time.monotonic()))
+            print(json.dumps(reading),flush=True)
+            previous_colors=colors
             previous=current
             time.sleep(max(0,1-time.monotonic()+start))
     except BrokenPipeError:
