@@ -140,7 +140,7 @@ Quickshell hiển thị vùng chọn, kích thước và các nút Chụp, Quay,
 
 | Nhu cầu | Lựa chọn |
 |---|---|
-| Tệp và tài liệu | Thunar, Yazi, Loupe, MPV, Zathura + zathura-pdf-mupdf, File Roller |
+| Tệp và tài liệu | Thunar, Yazi, Hybrid Photos/Video/Music/Text, Loupe, MPV, Zathura + zathura-pdf-mupdf, File Roller |
 | Làm việc | Firefox, VS Code, Alacritty, Zsh, Mission Center |
 | Âm thanh | pipewire, pipewire-pulse, pipewire-alsa, wireplumber, điều khiển bằng wpctl |
 | Kết nối | NetworkManager, BlueZ, bluez-utils, Blueman |
@@ -230,9 +230,22 @@ Super + A mở hoặc đóng bảng đang chạy nền. Nút mũi tên cạnh â
 
 Đồng hồ ở giữa. CPU, RAM, lưu lượng tải xuống và tải lên cập nhật mỗi giây. Nhiệt độ CPU và từng GPU xuất hiện khi có cảm biến hwmon đọc được. Tải GPU hiện trực tiếp khi driver xuất `gpu_busy_percent`. Thứ tự là CPU, dung lượng đã dùng trên `/`, RAM, dGPU, iGPU. Ổ đĩa cập nhật mỗi 10 giây. Rê chuột để xem dung lượng theo GiB, gồm cả `/home` nếu nằm trên thiết bị khác. Thiết bị chưa phân loại ghi GPU, chỉ số thiếu ghi —. GPU đang ngủ hiện dấu gạch ngang và không bị đánh thức để đọc cảm biến.
 
+### Trình xem file
+
+Sau khi lấy mã mới, chạy `./install.sh --packages` trước lần áp dụng đầu tiên. `./install.sh --apply` đăng ký ứng dụng mặc định cho các loại tệp bên dưới. Nếu đã có `mimeapps.list`, bản sao ban đầu nằm ở `~/.local/state/hybrid/mimeapps.before-viewers`. Có thể chọn Loupe, MPV hoặc trình soạn thảo khác qua Open With.
+
+| Ứng dụng | Thao tác |
+|---|---|
+| Hybrid Photos | Cuộn để zoom, kéo để di chuyển, 0 để đặt lại, F để toàn màn hình. Ảnh động hiện khung đầu. |
+| Hybrid Video | Space phát hoặc dừng, ← và → tua 5 giây, F toàn màn hình và ẩn điều khiển |
+| Hybrid Music | Phát nhạc riêng, dùng Space và ← → như video, chỉnh âm lượng bằng biểu tượng loa |
+| Hybrid Text | Đọc TXT UTF-8 tối đa 8 MiB, Ctrl + F tìm, Enter đến kết quả tiếp theo |
+
+Esc thoát tìm kiếm hoặc toàn màn hình rồi đóng cửa sổ. Khi mở tệp cục bộ từ Thunar, mỗi loại dùng lại cửa sổ trong workspace đang đứng, kể cả cửa sổ ẩn bằng Super + Q. Các workspace khác độc lập. Dùng `~/.local/bin/desk view image "/path/to/photo.png"` để thử trực tiếp, thay `image` bằng `audio`, `video` hoặc `text` tùy loại tệp.
+
 ### Clipboard
 
-Super + V mở lịch sử. Bấm thùng rác đỏ bên phải hàng bộ lọc hai lần trong 4 giây để xóa toàn bộ lịch sử thường, kể cả các mục bị lọc. Bản ghim được giữ nguyên. Ctrl + 1/2/3 lọc tất cả, chữ và liên kết hoặc ảnh. Tìm theo bản xem trước. Nhấn vào dòng hoặc dùng ↑/↓ và Enter để sao chép. Esc đóng bảng. Ảnh thu nhỏ được tạo trong bộ nhớ cho các dòng hiển thị.
+Super + V mở lịch sử và chọn mục trùng với nội dung đang sao chép, ưu tiên bản ghim. Bấm thùng rác đỏ bên phải hàng bộ lọc hai lần trong 4 giây để xóa toàn bộ lịch sử thường, kể cả các mục bị lọc. Bản ghim được giữ nguyên. Ctrl + 1/2/3 lọc tất cả, chữ và liên kết hoặc ảnh. Tìm theo bản xem trước. Nhấn vào dòng hoặc dùng ↑/↓ và Enter để sao chép. Esc đóng bảng. Ảnh thu nhỏ được tạo trong bộ nhớ cho các dòng hiển thị.
 
 Nút ghim giữ nguyên dữ liệu, kể cả ảnh và văn bản nhiều dòng. Ghim mới nhất đứng đầu. Sao chép lại giữ nguyên thứ tự. Bỏ ghim xóa bản riêng, giữ bản trong Cliphist nếu còn. Thùng rác hoặc Shift + Delete xóa mục thường ngay. Với mục ghim, nhấn lần hai trong 4 giây để xóa cả ghim lẫn bản trùng trong lịch sử.
 

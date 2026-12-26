@@ -7,9 +7,11 @@ import Quickshell.Io
 PopupFrame {
     id: popup
     persistent: true
+    property bool initial: false
     property int generation: 0
     onShownChanged: {
         generation++;
+        initial = shown;
         thumbs.clear();
         entries = [];
         confirmKey = "";
@@ -34,6 +36,7 @@ PopupFrame {
                 restart();
                 return;
             }
+            reader.command = [popup.desk, "clip", popup.initial ? "open" : "list"];
             reader.generation = popup.generation;
             reader.running = true;
         }
@@ -69,6 +72,12 @@ PopupFrame {
             }
             if (rows.get(i).record.key !== item.key) rows.setProperty(i,"record",item)
         })
+        const active = initial ? filtered.findIndex(item=>item.current) : -1
+        if (active>=0) {
+            list.currentIndex=active
+            list.positionViewAtIndex(active,ListView.Contain)
+            return
+        }
         const next=ids.indexOf(selected)
         list.currentIndex=next>=0?next:Math.min(Math.max(index,0),rows.count-1)
         list.contentY=Math.max(0,Math.min(top,rows.count*66-list.height))
@@ -108,16 +117,17 @@ PopupFrame {
     onFilteredChanged: if (list && rows) reconcile()
     Process {
         id: reader
-        command: [popup.desk, "clip", "list"]
+
         property int generation: -1
         stdout: StdioCollector {
             onStreamFinished: {
                 if (!popup.shown || reader.generation !== popup.generation)
                     return;
                 const response = JSON.parse(text || "{}");
-                if (response.ok)
+                if (response.ok) {
                     popup.entries = response.result;
-                else
+                    popup.initial = false;
+                } else
                     popup.message = "History unavailable";
             }
         }

@@ -92,13 +92,46 @@ def list_items(db):
     return pins + [dict(i,pinned=False) for i in items if i["key"] not in hidden]
 
 
+def current(db, items):
+    """Never select by truncated preview alone, or expose the clipboard in argv."""
+    try:
+        data = sp.run(["wl-paste", "--no-newline"], stdout=sp.PIPE, stderr=sp.DEVNULL,
+                      check=True, timeout=.35).stdout
+        if not data:
+            return
+        row = db.execute("SELECT id FROM pins WHERE data=? ORDER BY id DESC LIMIT 1", (data,)).fetchone()
+        if row:
+            return "p"+str(row[0])
+        # The most recent entry normally matches. Bound work on stale history.
+        text = data.decode(errors="replace")
+        checked = 0
+        for item in items:
+            if item["pinned"]:
+                continue
+            if checked and item["kind"] != "image" and not text.startswith(item["title"]):
+                continue
+            if clip("decode", token(item["key"])) == data:
+                return item["key"]
+            checked += 1
+            if checked >= 12:
+                break
+    except (OSError, sp.SubprocessError):
+        return
+
+
 def operate(action, key=""):
     if action == "clear" and not key:
         clip("wipe")
         return True
-    if action == "list":
+    if action in ("list","open"):
         with closing(database()) as db:
-            return list_items(db)
+            items = list_items(db)
+            if action=="open":
+                active = current(db, items)
+                for item in items:
+                    if item["key"] == active:
+                        item["current"] = True
+            return items
     if not re.fullmatch("p?[0-9]+",key):
         raise ValueError()
     mime = None

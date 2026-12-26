@@ -97,6 +97,7 @@ lua tests/gestures.lua
 python3 tests/cursors.py
 python3 tests/session.py
 python3 tests/ui.py
+python3 tests/viewers.py
 python3 tests/v8.py
 cat > "$tmp/bin/hyprlock" <<'STUB'
 #!/bin/bash

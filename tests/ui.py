@@ -78,6 +78,10 @@ with TemporaryDirectory() as folder, patch.dict("os.environ",XDG_DATA_HOME=folde
         for key in ("1","3","1"):
             operate("pin",key)
         assert [i["key"] for i in operate("list")] == ["p2","p1","2"]
+        with patch("subprocess.run") as paste:
+            for data,target in [(clips["1"],"p1"),(clips["2"],"2"),(b"Same preview",None)]:
+                paste.return_value.stdout=data
+                assert next((v["key"] for v in operate("open") if v.get("current")),None)==target
         db = Path(folder)/"hybrid/clipboard/pins.sqlite3"
         assert db.stat().st_mode&0o777 == 0o600 and db.parent.stat().st_mode&0o777 == 0o700
         operate("unpin","p2")

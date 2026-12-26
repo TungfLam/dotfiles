@@ -31,6 +31,7 @@ frames_dir() {
   [[ -d $frames && -O $frames && ! -L $frames ]]
 }
 case ${1:-} in
+view) shift; exec python3 "$here/../lib/viewer.py" "$@" ;;
 discard) frames_dir "$2" && rm -rf -- "$frames" ;;
 shell) launch_shell; wait ;;
 overview|control|wallpaper|clipboard)

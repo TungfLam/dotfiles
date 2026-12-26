@@ -8,3 +8,4 @@ fcitx5 fcitx5-unikey fcitx5-configtool fcitx5-gtk fcitx5-qt
 udisks2 gvfs thunar-volman xdg-user-dirs xdg-utils libnotify lua jq inter-font ttf-jetbrains-mono-nerd noto-fonts-emoji
 pavucontrol btop cava nyancat python python-pipx
 fastfetch zsh-autosuggestions zsh-syntax-highlighting
+gtk3 python-gobject python-cairo gstreamer gst-plugin-gtk gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav

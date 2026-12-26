@@ -58,6 +58,8 @@ with tempfile.TemporaryDirectory() as temp:
         if path.name in ("Switcher.qml","PowerMenu.qml","DragPreview.qml"):
             src=src.replace("id: panel","id: panel; property var sent: []").replace("id: menu","id: menu; property var sent: []")
             src=src.replace("Quickshell.execDetached(","sent.push(")
+        if path.name=="Clipboard.qml":
+            src=src.replace("id: popup","id: popup; readonly property int cursor: list.currentIndex")
         if path.name=="ThemeReader.qml":
             src=src.split("    FileView {")[0].replace("Singleton {","Item {")+"}\n"
         if path.name=="DragPreview.qml":
@@ -212,9 +214,11 @@ Window {
                 popup.toggle()
                 popup.entries=[
                     {title:"hyprctl configerrors",detail:"Text",key:"p2",pinned:true,kind:"text"},
-                    {title:"https://quickshell.org/docs/",detail:"Link",key:"p1",pinned:true,kind:"link"},
+                    {title:"https://quickshell.org/docs/",detail:"Link",current:true,key:"p1",pinned:true,kind:"link"},
                     {title:"./tests/check.sh && ./install.sh --apply",detail:"Text",key:"3",pinned:false,kind:"text"},
                     {title:"hyprctl monitors",detail:"Text",key:"1",pinned:false,kind:"text"}]
+                if (popup.cursor!==1) {Qt.exit(40);return}
+                popup.initial=false
                 const original=popup.entries
                 popup.entries=[Object.assign({},original[2],{key:"p3",origin:"3",pinned:true}),original[0],original[1]]
                 popup.entries=original

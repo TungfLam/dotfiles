@@ -93,6 +93,7 @@ if [[ $mode == --apply ]]; then
     fi
   done
   mkdir -p "$HOME/Pictures/Wallpapers"
+  XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" python3 lib/viewer.py install
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     "$PWD/scripts/desk" walls restore || "$PWD/scripts/desk" walls init
   else
