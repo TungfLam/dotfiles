@@ -7,18 +7,25 @@ flock 8
 if [[ -n ${1:-} ]]; then printf '%s' "$1" > wallpaper; fi
 mode=dark
 [[ ! -f light ]] || mode=light
-base='#1e2029' ink='#cdd6f4' accent='#cba6f7'
+if [[ -f appearance ]]; then mode=$(cat appearance); fi
+read -r mode mean < <(python3 "$here/../lib/palette.py" mode "$mode")
+if [[ $mode == light ]]; then touch light; else rm -f light; fi
+base='#1e2029'  ink='#cdd6f4' accent='#cba6f7'
 if [[ $mode == light ]]; then base='#eff1f5' ink='#4c4f69' accent='#8839ef'; fi
 rm -f palette
 if [[ ! -f static && -s wallpaper ]] && command -v matugen >/dev/null && matugen image "$(cat wallpaper)" -m "$mode" >&2 &&
    [[ -s palette ]] && grep -Eq '^#[[:xdigit:]]{6}( #[[:xdigit:]]{6}){2}$' palette; then
   read -r base ink accent <<< "$(cat palette)"
 fi
-python3 "$here/../lib/palette.py" "$mode" "$base" "$ink" "$accent"
+extras=()
+if [[ ! -f static && -s wallpaper ]]; then extras=("$mean"); fi
+previous=$(cat current 2>/dev/null || :)
+python3 "$here/../lib/palette.py" "$mode" "$base" "$ink" "$accent" "${extras[@]}"
 read -r base ink accent < current
 printf '* { background: %s; foreground: %s; selected-normal-background: %s; selected-normal-foreground: %s; }\n' "$base" "$ink" "$accent" "$base" > colors.rasi
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
   gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" || :
+  if [[ $previous != "$base $ink $accent" ]]; then hyprctl reload >/dev/null || :; fi
   pkill -USR2 -u "$UID" -x waybar || :
 fi
 gtk=Adwaita

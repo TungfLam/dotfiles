@@ -26,11 +26,16 @@ with tempfile.TemporaryDirectory() as temp:
         rows.append([SimpleNamespace(bg="magenta" if ch=="█" else "default") for ch in line.ljust(80)])
     screen=SimpleNamespace(buffer=rows+[[SimpleNamespace(bg="default")]*80]*19)
     cfg=Path("config/hypr/hyprlock.conf").read_text()
-    field,clock,day=map(int,re.findall(r'position = 0, (-?\d+)',cfg))
-    lock=dict(imagePath=next(Path("assets/wallpapers").glob("gargantua*")).resolve().as_uri(),
-              clockText=runpy.run_path("lib/clock.py")["digits"](screen),
-              clockSize=int(re.search(r'font_size = (\d+)',cfg)[1]),clockOffset=clock,
-              dateOffset=day,passwordOffset=field)
+    sys.path.insert(0,"lib")
+    from palette import average, palette
+    image=next(Path("assets/wallpapers").glob("gargantua*")).resolve()
+    accent=palette("dark","#171821","#ffffff","#cba6f7",average(image))["accent"]
+    lock=dict(imagePath=image.as_uri(),clockText=runpy.run_path("lib/clock.py")["digits"](screen),accent=accent)
+    greeter=Path("sddm/Main.qml").read_text().replace("file:///var/lib/hybrid-sddm/background.jpg",lock["imagePath"])
+    greeter=greeter.replace('config.stringValue("Accent")',json.dumps(accent[1:])).replace("target:sddm","target:null;ignoreUnknownSignals:true")
+    for model,label in [("userModel","core"),("sessionModel","Hyprland")]:
+        greeter=greeter.replace(model+".lastIndex","0").replace("model:"+model,'model:[{name:"'+label+'"}]')
+    (folder/"Sddm.qml").write_text(greeter.replace("sddm.canReboot","true").replace("sddm.canPowerOff","true"))
     for path in Path("config/quickshell").glob("*/*.qml"):
         if path.parent.name in ("services","capture"):
             continue
@@ -69,13 +74,14 @@ Window {
         anchors.fill:parent
         Component.onCompleted:{
             if (args[0]==="LockPreview") setSource("LockPreview.qml",LOCK_FIXTURE)
+            else if (args[0]==="Sddm") setSource("Sddm.qml")
             else if (args[0]==="Wallpapers") setSource("Wallpapers.qml",{items:WALL_FIXTURE})
             else if (args[0]==="Overview") setSource("Overview.qml")
             else if (args[0]==="Clipboard") setSource("Clipboard.qml")
             else setSource("Control.qml",{system:win.fixture})
         }
         onLoaded:{
-            if (args[0]==="LockPreview") win.frame=item
+            if (["Sddm","LockPreview"].includes(args[0])) win.frame=item
             else if (args[0]==="Overview") {
                 item.toggle()
                 const windows=["Alacritty","Firefox","Thunar","Alacritty","Code"].map((app,i)=>({
@@ -90,7 +96,12 @@ Window {
                 if (item.clients.length!==4) Qt.exit(4)
                 win.frame=item
             } else if (args[0]==="Clipboard") {
-                const popup=item.children[0]
+                const popup=item
+                for(let i=0;i<30;i++){
+                    popup.toggle()
+                    if(popup.shown!==(i%2===0)) {Qt.exit(10);return}
+                }
+                popup.toggle()
                 popup.entries=[
                     {title:"hyprctl configerrors",detail:"Text",key:"p2",pinned:true,kind:"text"},
                     {title:"https://quickshell.org/docs/",detail:"Link",key:"p1",pinned:true,kind:"link"},
@@ -99,13 +110,14 @@ Window {
                 win.frame=popup.body
             } else {
                 item.toggle()
+                if (args[0]==="Appearance") item.expand("dark")
                 if (args[0]==="Wifi" || args[0]==="Password") item.expand("wifi")
                 win.frame=item.body
             }
         }
     }
     Timer {
-        interval:550;running:true
+        interval:380;running:true
         onTriggered: {
             if (!frame || frame.y<0 || frame.y+frame.height>win.height || frame.width>win.width) {Qt.exit(2);return}
             if(args[0]==="LockPreview" && !frame.fits()){Qt.exit(9);return}
@@ -119,7 +131,7 @@ Window {
                     if (ld.item.destination!==3) {Qt.exit(6);return}
                     ld.item.drop()
                     ld.item.closeView()
-                } else if (args[0]!=="Clipboard" && args[0]!=="LockPreview") {
+                } else if (args[0]!=="Sddm" && args[0]!=="Clipboard" && args[0]!=="LockPreview") {
                     ld.item.toggle()
                     if (ld.item.shown) {Qt.exit(7);return}
                 }
@@ -131,7 +143,7 @@ Window {
     env=dict(os.environ,QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
              QT_LOGGING_RULES="*.warning=true;*.critical=true")
     for width,height in [(1366,768),(1920,1080)]:
-        for name in ["LockPreview","Wallpapers","Control","Wifi","Password","Clipboard","Overview"]:
+        for name in ["LockPreview","Sddm","Appearance","Wallpapers","Control","Wifi","Password","Clipboard","Overview"]:
             proc = subprocess.run([qml,"Test.qml","--",name,str(width),str(height)],env=env,
                                   cwd=temp,timeout=5,capture_output=True,text=True)
             if proc.returncode or ".qml:" in proc.stderr:

@@ -3,10 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 for file in *.sh scripts/* tests/*.sh; do bash -n "$file"; done
 for file in config/hypr/*.lua config/hypr/hosts/*.lua; do luac -p "$file"; done
-jq empty config/waybar/config.jsonc
+jq empty config/swaync/config.json config/waybar/config.jsonc
 formatter=/usr/lib/qt6/bin/qmlformat
 if [[ -x $formatter ]]; then
-  for file in config/quickshell/*.qml config/quickshell/*/*.qml; do "$formatter" "$file" >/dev/null; done
+  for file in sddm/Main.qml config/quickshell/*.qml config/quickshell/*/*.qml; do "$formatter" "$file" >/dev/null; done
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -28,13 +28,17 @@ echo original > "$HOME/.config/hypr/hyprland.lua"
 grep -qx custom "$HOME/.config/quickshell/Control.qml"
 grep -qx original "$HOME"/.local/state/hybrid/backup-*/.config/hypr/hyprland.lua
 [[ -L $HOME/.config/hypr/hyprland.lua && ! -L $HOME/.config/fcitx5/profile ]]
-grep -q cba6f7 "$HOME/.cache/hybrid/current"
+grep -Eq '^#[[:xdigit:]]{6}( #[[:xdigit:]]{6}){2}$' "$HOME/.cache/hybrid/current"
 printf '#!/bin/bash\necho image > "$3"\n' > "$tmp/bin/grim"
 printf '#!/bin/bash\ncat > "$HOME/copied"\n' > "$tmp/bin/wl-copy"
-ln -s /usr/bin/true "$tmp/bin/notify-send"
+printf '#!/bin/bash\n[[ $* == *Capture* ]] && echo default || :\n' > "$tmp/bin/notify-send"
+printf '#!/bin/bash\necho "$*" > "$HOME/reveal"\n' > "$tmp/bin/gdbus"
+chmod +x "$tmp/bin/notify-send" "$tmp/bin/gdbus"
 chmod +x "$tmp"/bin/{grim,wl-copy}
 scripts/desk shot '-30,42 100x200'
 grep -qx image "$HOME/copied"
+for i in {1..50}; do [[ -s $HOME/reveal ]] && break; sleep .02; done
+grep -q 'ShowItems.*Pictures/Screenshots/.*png' "$HOME/reveal"
 if scripts/desk shot 'bad geometry'; then exit 1; fi
 if command -v python3 >/dev/null; then
   cat > "$tmp/bin/wf-recorder" <<'PY'
@@ -108,6 +112,8 @@ done
 [[ $(grep -c '^firefox --new-window ' "$HOME/launches") == 2 ]]
 [[ $(grep -c '^code --new-window' "$HOME/launches") == 2 ]]
 [[ $(grep -c "^thunar $HOME" "$HOME/launches") == 2 ]]
+for i in {1..30}; do scripts/desk clipboard; done
+[[ $(grep -c 'call hybrid clipboard$' "$HOME/launches") == 30 ]]
 scripts/desk control
 scripts/desk control
 [[ $(grep -c 'call hybrid control$' "$HOME/launches") == 2 ]]

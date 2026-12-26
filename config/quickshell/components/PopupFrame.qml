@@ -5,25 +5,14 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: root
+    property real panelOpacity: 0.97
+    signal clipboardRequested()
     property int cardWidth: 400
     property int cardHeight: 540
     property bool centered: false
     property alias body: frame
     property string desk: Quickshell.env("HOME") + "/.local/bin/desk"
-    property var theme: ({
-            base: "#1e2029",
-            ink: "#e4e6f0",
-            accent: "#cba6f7",
-            surface: "#242730",
-            muted: "#b2b6c8",
-            hover: "#323543",
-            line: "#404354",
-            blue: "#8eb5cd",
-            pink: "#f9b1c5",
-            green: "#a6e3a1",
-            gold: "#f0cf7a",
-            red: "#f38ba8"
-        })
+    readonly property var theme: paletteReader.theme
     property bool shown: false
     function refreshPalette() {
         paletteReader.running = true;
@@ -59,7 +48,7 @@ PanelWindow {
     }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
     Component.onCompleted: if (!persistent)
         shown = true
@@ -73,17 +62,7 @@ PanelWindow {
                 Qt.quit();
         }
     }
-    Process {
-        id: paletteReader
-        command: [root.desk, "palette"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text.trim())
-                    root.theme = JSON.parse(text);
-            }
-        }
-    }
+    ThemeReader { id: paletteReader }
     MouseArea {
         id: keyboard
         anchors.fill: parent
@@ -95,7 +74,10 @@ PanelWindow {
                 root.dismiss();
         }
         Keys.onPressed: event => {
-            if (root.persistent && event.key === Qt.Key_A && (event.modifiers & Qt.MetaModifier)) {
+            if ((event.modifiers & Qt.MetaModifier) && event.key === Qt.Key_V) {
+                event.accepted = true;
+                if (!event.isAutoRepeat) root.clipboardRequested();
+            } else if (root.persistent && event.key === Qt.Key_A && (event.modifiers & Qt.MetaModifier)) {
                 event.accepted = true;
                 if (!event.isAutoRepeat)
                     root.dismiss();
@@ -121,8 +103,8 @@ PanelWindow {
                 easing.type: Easing.OutCubic
             }
         }
-        radius: 20
-        color: root.theme.base
+        radius: 10
+        color: Qt.alpha(root.theme.base, root.panelOpacity)
         border.color: root.theme.line
         MouseArea {
             anchors.fill: parent

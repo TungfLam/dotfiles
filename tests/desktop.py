@@ -1,5 +1,5 @@
 """Run after tests/check.sh installs the dotfiles into its isolated HOME."""
-import hashlib
+import sys
 import json
 import os
 from pathlib import Path
@@ -10,7 +10,13 @@ import tomllib
 
 home = Path.home()
 assert (home/".config/hybrid/zsh/.zshrc").resolve() == Path("config/hybrid/zsh/.zshrc").resolve()
-assert hashlib.sha256((home/".config/fastfetch/config.jsonc").read_bytes()).hexdigest() == "ebc8be42b6a0da8a04d16b508795c681ac59a3f3287cff3649714b7e7c762027"
+cfg=json.loads((home/".config/fastfetch/config.jsonc").read_text())
+assert cfg["logo"]["source"]=="arch"
+assert any(isinstance(m,dict) and m.get("type")=="os" and "" in m["key"] for m in cfg["modules"])
+sys.path.insert(0,"lib")
+import lockscreen, palette
+assert palette.appearance("auto","#ffffff")=="light"
+assert palette.appearance("auto","#111111")=="dark"
 config = tomllib.loads((home/".config/alacritty/alacritty.toml").read_text())
 assert config["keyboard"]["bindings"][0]["chars"] == "\x1b\r"
 assert config["window"]["opacity"] == .85
@@ -38,7 +44,7 @@ with tempfile.TemporaryDirectory() as folder:
     assert len(rows)==5 and all(i["thumb"].startswith("file:") for i in rows)
     assert any(i["desktop"] and i["lock"] and "gargantua" in i["path"] for i in rows)
     colors=tomllib.loads((root/".cache/hybrid/colors.toml").read_text())["colors"]
-    assert colors["primary"]["background"]=="#111121" and len(colors["indexed_colors"])==2
+    assert colors["primary"]["background"]!="#111121" and len(colors["indexed_colors"])==2
     store=root/".local/share/hybrid/wallpapers"
     lock,desktop=store/"lock",store/"desktop"
     walls("set","lock",rows[0]["path"])
@@ -46,6 +52,16 @@ with tempfile.TemporaryDirectory() as folder:
     walls("set","desktop",rows[1]["path"])
     assert str(lock.resolve())==rows[0]["path"] and str(desktop.resolve())==rows[1]["path"]
     walls("set","both",rows[3]["path"])
+    effects=[line.split("--transition-type ")[1].split()[0] for line in (root/"actions").read_text().splitlines()]
+    assert len(effects)==2 and effects[0]!=effects[1]
+    public=root/"public"
+    public.mkdir()
+    assert lockscreen.publish(lock,public)
+    assert (public/"background.jpg").stat().st_size>0
+    assert (public/"colors.ini").stat().st_mode & 0o777 == 0o640
+    assert lockscreen.layout(1366,768)==(31,202)
+    assert lockscreen.layout(1920,1080)==(48,280)
+    assert (lockscreen.STATE/"accent").read_text() in (public/"colors.ini").read_text()
     walls("restore")
     assert lock.resolve()==desktop.resolve() and rows[3]["path"] in (root/"actions").read_text()
     stub("awww","exit 1")

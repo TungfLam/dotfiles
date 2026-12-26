@@ -3,6 +3,8 @@ set -euo pipefail
 cd -- "$(dirname -- "$(realpath "$0")")"
 mode=${1:---dry-run}
 case $mode in
+  --sddm) exec scripts/sddm-theme install ;;
+  --remove-sddm) exec scripts/sddm-theme remove ;;
   --packages)
     mapfile -t packages < <(tr -s '[:space:]' '\n' < packages.txt)
     exec sudo pacman -Syu --needed "${packages[@]}" ;;
@@ -14,7 +16,7 @@ case $mode in
     while read -r pkg; do pipx install "$pkg"; done < packages-pipx.txt
     exit ;;
   --dry-run|--apply) ;;
-  *) echo 'install.sh [--dry-run|--packages|--extras|--apply]' >&2; exit 2 ;;
+  *) echo 'install.sh [--dry-run|--packages|--extras|--sddm|--remove-sddm|--apply]' >&2; exit 2 ;;
 esac
 required=(config/hypr/{hyprland.lua,keys.lua,hosts/default.lua})
 for file in "${required[@]}"; do

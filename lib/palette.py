@@ -23,27 +23,53 @@ def contrast(a, b):
     return (high+.05)/(low+.05)
 
 
-def palette(mode, base, ink, accent):
+def average(path):
+    from PIL import Image
+    with Image.open(path) as im:
+        im.draft("RGB", (256, 256))
+        pixel = im.convert("RGB").resize((1,1), Image.Resampling.BOX).getpixel((0,0))
+        return "#%02x%02x%02x" % pixel
+
+
+def appearance(pref, mean):
+    if pref != "auto":
+        return pref
+    return "light" if sum(v*w for v,w in zip(rgb(mean),(.2126,.7152,.0722))) >= 127.5 else "dark"
+
+
+def palette(mode, base, ink, accent, mean=None):
     dark = mode == 'dark'
     end = '#ffffff' if dark else '#000000'
     if (dark and luminance(base) > .08) or (not dark and luminance(base) < .65):
         base = '#1e2029' if dark else '#eff1f5'
-    static = base == '#1e2029'
+    static = not mean and base == '#1e2029'
+    if mean:
+        original = base
+        base = blend(base,mean,.35)
+        ink = blend(ink,mean,.20)
+        accent = blend(accent,mean,.60)
     surface = '#242730' if static else blend(base, end, .045)
     hover = '#323543' if static else blend(base, end, .10)
+    if mean:
+        surface = blend(blend(original,end,.05),mean,.30)
+        hover = blend(surface,end,.055)
+        # Reserve contrast for translucent overlays over bright and dark images.
+        while contrast(hover,end)<5.2 or contrast(base,end)<5.2:
+            base,surface,hover = (blend(c,original,.15) for c in (base,surface,hover))
+    bar = '#1c1d25' if static else blend(base,'#000000',.035)
     def readable(value):
         for i in range(21):
             c = blend(value, end, i/20)
-            if contrast(c, hover) >= 4.5 and contrast(c, base) >= 4.5:
+            if min(contrast(c,bg) for bg in (base,bar,surface,hover)) >= 4.5:
                 return c
         return end
-    colors = dict(base=base, bar='#1c1d25' if static else blend(base,'#000000',.035),
-                  surface=surface, hover=hover, line=blend(base,ink,.19),
+    colors = dict(base=base, bar=bar,
+                  surface=surface, hover=hover, line=blend(blend(base,ink,.32),mean,.45) if mean else blend(base,ink,.19),
                   ink=readable(ink), muted=readable(blend(ink,base,.25)), accent=readable(accent))
     for name, tone in zip(('pink','blue','gold','green','red'),
                           ('#f9b1c5','#8eb5cd','#f0cf7a','#a6e3a1','#f38ba8') if dark else
                           ('#a53664','#20558a','#875200','#22653a','#af2444')):
-        colors[name] = readable(tone if static else blend(tone,accent,.17))
+        colors[name] = readable(blend(tone,mean,.35) if mean else tone if static else blend(tone,accent,.17))
     return colors
 
 
@@ -73,6 +99,13 @@ background="{c['accent']}"
 
 
 if __name__ == '__main__':
+    if sys.argv[1] == "mode":
+        try:
+            mean = average(Path("wallpaper").read_text())
+        except (OSError,ValueError):
+            mean = "#303040"
+        print(appearance(sys.argv[2],mean),mean)
+        sys.exit()
     colors = palette(*sys.argv[1:])
     def save(name, content):
         temp = Path(name+'.tmp')

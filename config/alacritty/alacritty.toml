@@ -16,6 +16,8 @@ bindings = [{ mouse = "Right", action = "Paste" }]
 [font]
 normal = { family = "monospace", style = "Regular" }
 size = 14.0
+offset = { x = 0, y = 2 }
+glyph_offset = { x = 0, y = 1 }
 
 [[keyboard.bindings]]
 key = "Return"

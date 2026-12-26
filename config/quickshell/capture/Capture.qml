@@ -1,8 +1,10 @@
+import "../components"
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
 ShellRoot {
+    ThemeReader { id: tones }
     Variants {
         model: Quickshell.screens
 
@@ -51,7 +53,7 @@ ShellRoot {
                     width: 2 * Math.floor(Math.abs(selection.origin.x - selection.end.x) / 2)
                     height: 2 * Math.floor(Math.abs(selection.origin.y - selection.end.y) / 2)
                     color: "transparent"
-                    border.color: "#cba6f7"
+                    border.color: tones.theme.accent
                     border.width: 2
                 }
 
@@ -76,8 +78,8 @@ ShellRoot {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 22
-                color: "#1e1e2e"
-                radius: 17
+                color: tones.theme.base
+                radius: 10
                 width: 418
                 height: 58
                 visible: !selection.pressed
@@ -90,7 +92,7 @@ ShellRoot {
                         width: 114
                         height: 38
                         verticalAlignment: Text.AlignVCenter
-                        color: "#cdd6f4"
+                        color: tones.theme.ink
                         text: region.width && region.height ? region.width + " × " + region.height : "Select area"
                     }
 
@@ -102,13 +104,13 @@ ShellRoot {
 
                             width: 82
                             height: 38
-                            radius: 11
-                            color: "#cba6f7"
+                            radius: 7
+                            color: tones.theme.accent
 
                             Text {
                                 anchors.centerIn: parent
                                 text: parent.modelData[0]
-                                color: "#1e1e2e"
+                                color: tones.theme.base
                             }
 
                             MouseArea {

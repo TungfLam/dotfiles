@@ -15,7 +15,7 @@ PopupFrame {
     property var items: []
     property int mode: 0
     property string message: ""
-    WlrLayershell.keyboardFocus: picker.visible ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: picker.visible || !shown ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
     onShownChanged: if (shown) {
         mode = 0;
         refreshPalette();
@@ -130,7 +130,7 @@ PopupFrame {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: 4
-                    radius: 13
+                    radius: 8
                     color: hit.containsMouse ? gallery.theme.hover : gallery.theme.surface
                     border.width: cell.chosen ? 3 : 1
                     border.color: cell.chosen ? gallery.theme.accent : hit.containsMouse ? gallery.theme.muted : gallery.theme.line

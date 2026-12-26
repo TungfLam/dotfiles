@@ -112,14 +112,18 @@ with TemporaryDirectory() as folder:
         path.mkdir(parents=True)
         (path/"name").write_text(name)
         (path/"temp1_input").write_text(temp)
-    assert sample(root)["text"]==""
+    assert "GPU" not in sample(root)["text"]
     sensor(root/"hwmon/hwmon9","coretemp","51000")
     gpu=root/"drm/card2/device"
     sensor(gpu/"hwmon/hwmon4","amdgpu","64000")
     (gpu/"gpu_busy_percent").write_text("41")
     sensor(root/"drm/card1/device/hwmon/hwmon7","i915","45000")
-    result=sample(root)
-    assert all(i in result["text"] for i in ("51°","GPU1 45°","GPU2 64°"))
+    for device,chip in [(gpu,"0x7340"),(root/"drm/card1/device","0x1638")]:
+        (device/"vendor").write_text("0x1002")
+        (device/"device").write_text(chip)
+    result=sample(root,"18%","32%")
+    assert result["text"].index("dGPU")<result["text"].index("iGPU")
+    assert all(i in result["text"] for i in ("18% | 51°","32%","iGPU — | 45°","dGPU 41% | 64°"))
     assert "41%" in result["tooltip"]
     (gpu/"power").mkdir()
     (gpu/"power/runtime_status").write_text("suspended")

@@ -7,6 +7,9 @@ import "../components"
 
 PanelWindow {
     id: panel
+    ThemeReader { id: tones }
+    onShownChanged: if (shown) tones.running = true
+    signal clipboardRequested()
     anchors {
         top: true
         bottom: true
@@ -15,7 +18,7 @@ PanelWindow {
     }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
     visible: shown || fadeOut.running
     property bool shown: false
@@ -163,7 +166,7 @@ PanelWindow {
     Rectangle {
         id: stage
         anchors.fill: parent
-        color: "#ee11111b"
+        color: Qt.alpha(tones.theme.base,.94)
         opacity: panel.shown ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
@@ -178,6 +181,11 @@ PanelWindow {
             if (event.isAutoRepeat && superKey(event.key))
                 return;
             meta = superKey(event.key);
+            if (event.key===Qt.Key_V && (event.modifiers & Qt.MetaModifier)) {
+                event.accepted=true
+                if (!event.isAutoRepeat) panel.clipboardRequested()
+                return
+            }
             if (event.key === Qt.Key_Escape)
                 panel.closeView();
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
@@ -211,10 +219,10 @@ PanelWindow {
                     property bool active: modelData === (panel.dragging ? panel.destination : panel.selected)
                     width: strip.thumbWidth
                     height: width * stage.height / Math.max(1, stage.width)
-                    radius: 12
-                    color: active ? "#433952" : "#282938"
+                    radius: 9
+                    color: active ? Qt.tint(tones.theme.surface, Qt.alpha(tones.theme.accent,.25)) : tones.theme.surface
                     border.width: active ? 2 : 1
-                    border.color: active ? "#cba6f7" : "#484859"
+                    border.color: active ? tones.theme.accent : tones.theme.line
                     Behavior on color {
                         ColorAnimation {
                             duration: 120
@@ -227,6 +235,7 @@ PanelWindow {
                         Repeater {
                             model: panel.snapshot.windows.filter(c => c.ws === ws.modelData)
                             WindowPreview {
+                                paletteData: tones.theme
                                 required property var modelData
                                 client: modelData
                                 miniature: true
@@ -248,7 +257,7 @@ PanelWindow {
                     }
                     UiText {
                         anchors.centerIn: parent
-                        color: "#cdd6f4"
+                        color: tones.theme.ink
                         font.pixelSize: 25
                         visible: ws.modelData === panel.snapshot.nextId
                         text: "+"
@@ -261,7 +270,7 @@ PanelWindow {
                         height: 7
                         radius: 4
                         property bool activeDot: ws.modelData === panel.snapshot.current
-                        color: ws.active ? "#cba6f7" : activeDot ? "#cdd6f4" : "#54546b"
+                        color: ws.active ? tones.theme.accent : activeDot ? tones.theme.ink : tones.theme.line
                         Behavior on width {
                             NumberAnimation {
                                 duration: 120
@@ -273,7 +282,7 @@ PanelWindow {
                         x: 9
                         y: 6
                         text: ws.modelData
-                        color: "#fff"
+                        color: tones.theme.ink
                         style: Text.Outline
                         styleColor: "#171724"
                         font.bold: true
@@ -333,6 +342,7 @@ PanelWindow {
                         easing.type: Easing.OutCubic
                     }
                     WindowPreview {
+                                paletteData: tones.theme
                         id: card
                         client: slot.modelData
                         anchors.centerIn: parent
@@ -376,11 +386,11 @@ PanelWindow {
                         Rectangle {
                             width: 32
                             height: 32
-                            radius: 16
+                            radius: 8
                             x: parent.width - 42
                             y: 10
                             visible: card.hovered && !!card.surface
-                            color: closeHit.containsMouse ? "#ee829a" : "#ee292938"
+                            color: closeHit.containsMouse ? tones.theme.red : Qt.alpha(tones.theme.surface,.94)
                             UiText {
                                 anchors.centerIn: parent
                                 text: "×"
@@ -402,7 +412,7 @@ PanelWindow {
                             horizontalAlignment: Text.AlignHCenter
                             text: card.client.title
                             opacity: card.hovered ? 1 : 0
-                            color: "#e6e6f5"
+                            color: tones.theme.ink
                             Behavior on opacity {
                                 NumberAnimation {
                                     duration: 90
@@ -414,7 +424,7 @@ PanelWindow {
             }
             UiText {
                 anchors.centerIn: parent
-                color: "#aaaac2"
+                color: tones.theme.muted
                 visible: !!panel.message || (!!panel.selected && !grid.count)
                 text: panel.message || "Empty workspace"
             }
@@ -424,6 +434,7 @@ PanelWindow {
             x: panel.pointer.x - width / 2
             y: panel.pointer.y - height / 2
             sourceComponent: WindowPreview {
+                                paletteData: tones.theme
                 client: panel.dragging || {
                     id: "",
                     app: ""

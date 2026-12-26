@@ -1,0 +1,6 @@
+@import url("../../.cache/hybrid/colors.css");
+window#osd { background: alpha(@base,.9); border: 1px solid @line; border-radius: 9px; color: @ink; }
+window#osd box { padding: 10px 14px; }
+window#osd image { color: @accent; margin-right: 10px; }
+window#osd trough { background: @hover; border-radius: 4px; min-height: 7px; }
+window#osd progress { background: @accent; border-radius: 4px; min-height: 7px; }

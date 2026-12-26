@@ -6,6 +6,7 @@ import "../components"
 
 Rectangle {
     id: tile
+    required property var paletteData
     required property var client
     property bool miniature: false
     property bool hovered: false
@@ -14,9 +15,9 @@ Rectangle {
         return address && address.toLowerCase().replace(/^0x/, "") === client.id.toLowerCase().replace(/^0x/, "");
     }) || null
     readonly property string iconPath: Quickshell.iconPath(client.app, true) || Quickshell.iconPath(client.app.toLowerCase(), true)
-    color: "#292b39"
-    radius: miniature ? 4 : 15
-    border.color: hovered ? "#cba6f7" : client.hidden ? "#a593bb" : "#47495e"
+    color: tile.paletteData.surface
+    radius: miniature ? 4 : 9
+    border.color: hovered ? tile.paletteData.accent : client.hidden ? tile.paletteData.muted : tile.paletteData.line
     border.width: hovered ? 2 : 1
     Behavior on border.color {
         ColorAnimation {
@@ -46,7 +47,7 @@ Rectangle {
         anchors.centerIn: parent
         text: tile.client.app || "Window"
         horizontalAlignment: Text.AlignHCenter
-        color: "#cdd6f4"
+        color: tile.paletteData.ink
         font.pixelSize: 18
     }
     Rectangle {
@@ -55,13 +56,13 @@ Rectangle {
         y: 12
         width: 32
         height: 32
-        radius: 16
-        color: "#e5191926"
+        radius: 8
+        color: Qt.alpha(tile.paletteData.base,.94)
         UiText {
             anchors.centerIn: parent
             icon: true
             text: ""
-            color: "#f9c17c"
+            color: tile.paletteData.gold
         }
     }
 }

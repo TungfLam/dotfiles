@@ -1,0 +1,22 @@
+{
+  "positionX": "center",
+  "positionY": "top",
+  "control-center-positionX": "center",
+  "control-center-positionY": "top",
+  "control-center-margin-top": 10,
+  "control-center-margin-bottom": 16,
+  "notification-window-width": 420,
+  "control-center-width": 480,
+  "control-center-height": 560,
+  "fit-to-screen": false,
+  "notification-grouping": false,
+  "transition-time": 130,
+  "cssPriority": "user",
+  "hide-on-action": true,
+  "image-visibility": "when-available",
+  "widgets": ["title", "dnd", "notifications"],
+  "widget-config": {
+    "title": {"text":"Notifications", "clear-all-button":true, "button-text":"Clear all"},
+    "dnd": {"text":"Do not disturb"}
+  }
+}

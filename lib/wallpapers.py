@@ -1,9 +1,11 @@
 """Shared wallpaper library. Keep user pictures and chosen targets out of Git."""
 import configparser
+import lockscreen
 import fcntl
 import hashlib
 import json
 import os
+import random
 from pathlib import Path
 import shutil
 import subprocess
@@ -123,8 +125,19 @@ def desktop(image, restore=False):
             if subprocess.run(["awww","query"],capture_output=True).returncode == 0:
                 break
             time.sleep(.1)
-    subprocess.run(["awww","img","--resize","crop","--transition-type",
-                    "none" if restore else "fade",str(image)],check=True,stdout=sys.stderr)
+    last = CACHE/"transition"
+    previous = last.read_text() if last.exists() else ""
+    choices = ["grow","outer","wave","wipe","fade","left","right","top","bottom"]
+    effect = "none" if restore else random.choice([e for e in choices if e!=previous])
+    command = ["awww","img","--resize","crop","--transition-type"]
+    opts = ["--transition-fps","60","--transition-duration",str(random.uniform(.65,.95)),
+            "--transition-angle",str(random.randrange(360)),
+            "--transition-pos",f"{random.uniform(.1,.9):.2f},{random.uniform(.1,.9):.2f}"]
+    result = subprocess.run(command+[effect]+([] if restore else opts)+[str(image)],stdout=sys.stderr)
+    if result.returncode:
+        subprocess.run(command+["none",str(image)],check=True,stdout=sys.stderr)
+    elif not restore:
+        last.write_text(effect)
 
 
 def theme(image):
@@ -132,13 +145,25 @@ def theme(image):
                    env=dict(os.environ,cache=str(CACHE)))
 
 
+def sync_lock(image):
+    try:
+        lockscreen.publish(image)
+    except OSError as error:
+        print(f"Lock wallpaper sync failed: {error}", file=sys.stderr)
+
+
 def run(action,*args):
+    if action=="publish":
+        if not lockscreen.publish(selected("lock")):
+            raise OSError("SDDM theme directory unavailable")
+        return
     if action in ("init","restore"):
         image = selected("desktop")
         if action=="restore":
             desktop(image,True)
         remember("desktop", image)
         remember("lock",selected("lock"))
+        sync_lock(selected("lock"))
         theme(image)
         return
     if action=="set":
@@ -152,6 +177,7 @@ def run(action,*args):
             remember("desktop",image)
         if target != "desktop":
             remember("lock",image)
+            sync_lock(image)
         if target != "lock":
             theme(image)
         return

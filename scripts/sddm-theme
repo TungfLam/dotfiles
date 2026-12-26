@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/.."
+dir=/usr/share/sddm/themes/hybrid
+conf=/etc/sddm.conf.d/90-hybrid.conf
+data=/var/lib/hybrid-sddm
+if [[ $1 == remove ]]; then
+    grep -qx '# Hybrid managed' "$conf" || { echo 'No managed configuration found.' >&2; exit 1; }
+    sudo rm -f "$conf" "$dir/.managed-hybrid"
+    if [[ -O $data ]]; then rm -f "$data/colors.ini" "$data/background.jpg"; fi
+    if sudo test -e "$conf.previous"; then sudo mv "$conf.previous" "$conf"; fi
+    exit
+fi
+(( UID != 0 )) || { echo 'Run as the desktop user' >&2; exit 1; }
+command -v sddm-greeter-qt6 >/dev/null
+getent group sddm >/dev/null
+if [[ -r /etc/sddm.conf ]] && grep -Eq '^[[:space:]]*Current[[:space:]]*=' /etc/sddm.conf; then
+    echo 'Check Current in /etc/sddm.conf. It overrides drop-ins.' >&2
+    exit 1
+fi
+if [[ -e $dir && ! -f $dir/.installed-hybrid && ! -f $dir/.managed-hybrid ]]; then
+    echo 'Existing unrelated theme. Installation cancelled.' >&2; exit 1
+fi
+if [[ -e $data && ! -O $data ]]; then
+    echo 'Shared wallpaper belongs to a different user.' >&2; exit 1
+fi
+sudo install -d -m755 "$dir" /etc/sddm.conf.d
+sudo install -m644 sddm/{metadata.desktop,Main.qml,theme.conf} "$dir/"
+sudo touch "$dir/.installed-hybrid" "$dir/.managed-hybrid"
+sudo install -d -o "$UID" -g sddm -m2750 "$data"
+sudo ln -sfnT "$data/colors.ini" "$dir/theme.conf.user"
+scripts/desk walls publish
+if [[ -e $conf ]] && ! grep -qx '# Hybrid managed' "$conf"; then
+    sudo cp -an "$conf" "$conf.previous"
+fi
+printf '# Hybrid managed\n[Theme]\nCurrent=hybrid\n' | sudo tee "$conf" >/dev/null
+echo "Theme ready. Preview with sddm-greeter-qt6 --test-mode --theme $dir"

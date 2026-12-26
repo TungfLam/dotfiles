@@ -13,9 +13,9 @@ Rectangle {
     signal toggle
     signal expand
     height: 60
-    radius: 14
-    color: checked ? Qt.alpha(tone, body.containsMouse || arrow.containsMouse ? .20 : .14) : body.containsMouse ? tones.hover : tones.surface
-    border.color: checked || expanded ? Qt.alpha(tone, .28) : "transparent"
+    radius: 8
+    color: checked ? Qt.alpha(tone, body.containsMouse || arrow.containsMouse ? .40 : .32) : body.containsMouse ? tones.hover : tones.surface
+    border.color: checked || expanded ? Qt.alpha(tone, .55) : "transparent"
     scale: body.pressed ? 0.98 : 1
     Behavior on color {
         ColorAnimation {

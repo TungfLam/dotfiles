@@ -10,7 +10,7 @@ Rectangle {
     signal chosen
     width: 36
     height: 36
-    radius: 11
+    radius: 8
     color: selected ? Qt.alpha(tint, 0.16) : hit.containsMouse ? tones.hover : tones.surface
     Behavior on color {
         ColorAnimation {

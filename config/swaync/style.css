@@ -1,11 +1,24 @@
-@import url("file:///etc/xdg/swaync/style.css");
 @import url("../../.cache/hybrid/colors.css");
-.control-center, .notification-background .notification {
-  background: @base; color: @ink; border: 1px solid alpha(@accent,0.4);
-  border-radius: 18px; padding: 10px; font-family: Inter;
-}
-.notification-content, .notification-default-action { background: transparent; }
-.notification-content .summary, .widget-title { color: @accent; }
-.notification-content .body, .notification-content .time { color: @ink; }
-.control-center button, .notification-action { background: alpha(@accent,0.14); color: @ink; border-radius: 10px; }
-.control-center button:hover, .notification-action:hover { background: @accent; color: @base; }
+* { font-family: Inter, "JetBrainsMono Nerd Font", sans-serif; font-size: 13px; }
+.blank-window, .floating-notifications, .notification-row, .notification-background,
+.notification-content, .notification-default-action, .control-center-list,
+.notification-group, .notification-group-headers { background: transparent; box-shadow: none; }
+.floating-notifications { padding: 10px 0 0; }
+.control-center { background: alpha(@base,.94); border: 1px solid @line; border-radius: 10px; padding: 14px; color: @ink; }
+.notification-background { padding: 4px 6px; }
+.notification { background: alpha(@surface,.97); border: 1px solid @line; border-radius: 9px; color: @ink; }
+.notification:hover { background: @hover; border-color: @accent; }
+.notification.critical { border-color: @red; }
+.notification-default-action { padding: 12px; border: none; }
+.notification-content .summary { font-size: 14px; font-weight: bold; color: @ink; }
+.notification-content .body, .time { color: @muted; font-size: 12px; }
+.notification-content .image { margin-right: 10px; border-radius: 6px; }
+.widget-title { color: @accent; margin: 4px 6px 8px; }
+.widget-title > label { font-size: 18px; font-weight: bold; }
+.widget-dnd { margin: 4px 6px 12px; }
+button, switch { background: @hover; color: @ink; border-radius: 7px; border: none; box-shadow: none; }
+button { padding: 6px 10px; }
+button:hover, switch:checked { background: @accent; color: @base; }
+switch slider { background: @ink; min-width: 16px; min-height: 16px; border-radius: 6px; }
+switch:checked slider { background: @base; }
+.close-button { margin: 6px; padding: 3px; }
