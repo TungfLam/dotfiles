@@ -1,0 +1,65 @@
+"""Run after tests/check.sh installs the dotfiles into its isolated HOME."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import tempfile
+import tomllib
+
+home = Path.home()
+assert (home/".config/hybrid/zsh/.zshrc").resolve() == Path("config/hybrid/zsh/.zshrc").resolve()
+assert hashlib.sha256((home/".config/fastfetch/config.jsonc").read_bytes()).hexdigest() == "ebc8be42b6a0da8a04d16b508795c681ac59a3f3287cff3649714b7e7c762027"
+config = tomllib.loads((home/".config/alacritty/alacritty.toml").read_text())
+assert config["keyboard"]["bindings"][0]["chars"] == "\x1b\r"
+assert config["window"]["opacity"] == .85
+if shutil.which("zsh"):
+    sp.run(["zsh","-n","config/hybrid/zsh/.zshrc"],check=True)
+    result=sp.check_output(["zsh","-ic","print -r -- $PROMPT"],text=True,
+                           env=dict(os.environ,ZDOTDIR=str(home/".config/hybrid/zsh")))
+    assert "╭─%n@%m" in result and "╰$" in result
+
+with tempfile.TemporaryDirectory() as folder:
+    root = Path(folder)
+    env=dict(os.environ, HOME=folder, PATH=folder+":"+os.environ["PATH"])
+    def stub(name, body):
+        path = root/name
+        path.write_text("#!/bin/bash\n"+body)
+        path.chmod(0o755)
+    stub("awww",'echo "$*" >> "$HOME/actions"')
+    stub("matugen",'printf "#111121 #fefefe #aabbcc" > palette')
+    def walls(*args):
+        output=sp.check_output(["scripts/desk","walls",*args],env=env)
+        return json.loads(output) if output else None
+
+    walls("init")
+    rows=walls("list")["items"]
+    assert len(rows)==5 and all(i["thumb"].startswith("file:") for i in rows)
+    assert any(i["desktop"] and i["lock"] and "gargantua" in i["path"] for i in rows)
+    colors=tomllib.loads((root/".cache/hybrid/colors.toml").read_text())["colors"]
+    assert colors["primary"]["background"]=="#111121" and len(colors["indexed_colors"])==2
+    store=root/".local/share/hybrid/wallpapers"
+    lock,desktop=store/"lock",store/"desktop"
+    walls("set","lock",rows[0]["path"])
+    assert lock.resolve()!=desktop.resolve() and not (root/"actions").exists()
+    walls("set","desktop",rows[1]["path"])
+    assert str(lock.resolve())==rows[0]["path"] and str(desktop.resolve())==rows[1]["path"]
+    walls("set","both",rows[3]["path"])
+    walls("restore")
+    assert lock.resolve()==desktop.resolve() and rows[3]["path"] in (root/"actions").read_text()
+    stub("awww","exit 1")
+    assert sp.run(["scripts/desk","walls","set","both",rows[0]["path"]],env=env,capture_output=True).returncode
+    assert lock.resolve()==desktop.resolve()==Path(rows[3]["path"])
+    src=root/"ảnh #1 & $test.jpg"
+    src.write_bytes(b"not an image")
+    assert walls("import",src.as_uri())["errors"]==1
+    for index in (0,1):
+        src.write_bytes(Path(rows[index]["path"]).read_bytes()+b"test")
+        result=walls("import",src.as_uri(),src.as_uri())
+        assert len(result["items"])==6+index and not result["errors"]
+    assert len(list((root/"Pictures/Wallpapers").iterdir()))==2
+    desktop.unlink()
+    (root/".cache/hybrid/wallpaper").write_text(rows[2]["path"])
+    walls("init")
+    assert str(desktop.resolve())==rows[2]["path"]

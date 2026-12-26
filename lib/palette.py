@@ -47,12 +47,38 @@ def palette(mode, base, ink, accent):
     return colors
 
 
+def terminal(c):
+    # Map Fastfetch's two explicit 256-color accents without editing its config.
+    text = f"""[colors]
+indexed_colors = [{{index=213,color="{c['pink']}"}},{{index=216,color="{c['gold']}"}}]
+[colors.primary]
+background="{c['base']}"
+foreground="{c['ink']}"
+[colors.cursor]
+text="{c['base']}"
+cursor="{c['accent']}"
+[colors.selection]
+text="{c['base']}"
+background="{c['accent']}"
+"""
+    for group in ("normal", "bright"):
+        text += f"[colors.{group}]\n"
+        for name, key in zip("black red green yellow blue magenta cyan white".split(),
+                             "surface red green gold blue accent pink ink".split()):
+            value = c[key]
+            if group == "bright":
+                value = c["muted"] if name == "black" else blend(value, c["ink"], .22)
+            text += f'{name}="{value}"\n'
+    return text
+
+
 if __name__ == '__main__':
     colors = palette(*sys.argv[1:])
     def save(name, content):
         temp = Path(name+'.tmp')
         temp.write_text(content)
         temp.replace(name)
+    save('colors.toml', terminal(colors))
     save('theme.json', json.dumps(colors))
     save('colors.css', ''.join(f'@define-color {k} {v};\n' for k,v in colors.items()))
     save('current', '{base} {ink} {accent}\n'.format(**colors))

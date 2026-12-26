@@ -20,7 +20,7 @@ launch_shell() {
 }
 case ${1:-} in
 shell) launch_shell; wait ;;
-overview|control)
+overview|control|wallpaper)
   if qs ipc -p "$shell" call hybrid "$1" 2>/dev/null; then exit; fi
   launch_shell
   for i in {1..30}; do
@@ -36,12 +36,12 @@ shutdown)
 start)
   "$here/desk" watch &
   launch_shell
-  "$here/desk" theme &
+  # Restore the wallpaper and its palette together once awww is ready.
   dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || :
   systemctl --user start hyprpolkitagent.service &
   for cmd in waybar swaync swayosd-server hypridle awww-daemon; do "$cmd" & done
   mkdir -p "$HOME/Pictures/Wallpapers"
-  (sleep 1; waypaper --restore) &
+  "$here/desk" walls restore &
   fcitx5 -d &
   thunar --daemon &
   wl-paste --type text --watch cliphist store &
@@ -88,13 +88,16 @@ power)
     'Restart') exec systemctl reboot ;;
     'Power off') exec systemctl poweroff ;;
   esac ;;
-theme) shift; exec "$here/theme" "$@" ;;
+theme)
+  shift
+  if [[ -n ${1:-} ]]; then exec "$here/desk" walls adopt "$1"; fi
+  exec "$here/theme" ;;
 dark) toggle light ;;
 dynamic) toggle static ;;
 night) pkill -u "$UID" -x hyprsunset || exec hyprsunset -t 4000 ;;
 wifi) exec alacritty -e nmtui ;;
 bluetooth) exec blueman-manager ;;
-wallpaper) exec waypaper ;;
+walls) shift; exec python3 "$here/../lib/wallpapers.py" "$@" ;;
 dnd) exec swaync-client -d ;; 
 profile) powerprofilesctl set "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p' | menu Profile)" ;;
 mixer) exec pavucontrol ;;

@@ -1,10 +1,23 @@
 [general]
 import = ["~/.cache/hybrid/colors.toml"]
+live_config_reload = true
+
 [terminal.shell]
-program = "/usr/bin/zsh"
-[font]
-size = 11
-normal = { family = "JetBrainsMono Nerd Font" }
+program = "/bin/sh"
+args = ["-c", 'ZDOTDIR="$HOME/.config/hybrid/zsh" exec /usr/bin/zsh -i']
+
 [window]
-padding = { x = 12, y = 10 }
-opacity = 0.97
+opacity = 0.85
+dimensions = { columns = 130, lines = 30 }
+
+[mouse]
+bindings = [{ mouse = "Right", action = "Paste" }]
+
+[font]
+normal = { family = "monospace", style = "Regular" }
+size = 14.0
+
+[[keyboard.bindings]]
+key = "Return"
+mods = "Shift"
+chars = "\u001B\r"

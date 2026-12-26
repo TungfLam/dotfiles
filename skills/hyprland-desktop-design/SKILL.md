@@ -30,3 +30,9 @@ Before adding a new interaction, inspect a matching upstream implementation. Rec
 1. Run `./tests/check.sh` with its isolated HOME. Exercise each new state transition, including failure and cancellation.
 2. Run `python3 tests/render.py /tmp/hybrid-ui` with Qt 6. Inspect the rendered 1366×768 panels and the assertions for 1920×1080. Update repository previews intentionally with `python3 tests/render.py`. Retain tests for expanded menus and small screens.
 3. Check `git diff --check`. Describe what used fixtures. On the target session check `hyprctl configerrors`, rapid toggle, keyboard-only navigation, drag to an empty workspace, duplicate windows, lock/unlock and real hardware services. Report any live checks that remain unverified.
+
+## Wallpaper and terminal checks
+
+Use the single-click grid and separate import action from GNOME Settings’ background chooser. Keep the active target visible and review the [Quickshell wallpaper grid](https://github.com/Sofyan77basDev/Wallpaper-Selector-for-Quickshell) for interaction ideas. Bind thumbnails to cached image URLs. Test a duplicate import, an invalid file, missing desktop image, failed Awww request and independent lock changes. Confirm a lock-only change leaves the terminal palette intact.
+
+Use the Qt lock fixture to check clock bounds at both resolutions. Verify the actual lock with Super + L on Arch. Keep Alacritty’s Zsh isolation and test the two indexed Fastfetch colors in the generated TOML. Preserve the original Fastfetch file byte for byte.

@@ -14,6 +14,8 @@ export HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp" XDG_DATA_HOME="$tmp/data"
 unset HYPRLAND_INSTANCE_SIGNATURE
 mkdir -p "$tmp/bin" "$HOME/.config/hypr"
 export PATH="$tmp/bin:$PATH"
+ln -s /usr/bin/false "$tmp/bin/matugen"
+echo unrelated > "$HOME/.zshrc"
 mkdir -p "$HOME/.config/quickshell"
 ln -s "$PWD/config/quickshell/Overview.qml" "$HOME/.config/quickshell/Overview.qml"
 echo custom > "$HOME/.config/quickshell/Control.qml"
@@ -111,4 +113,6 @@ scripts/desk control
 [[ $(grep -c 'call hybrid control$' "$HOME/launches") == 2 ]]
 [[ -L $HOME/.config/quickshell/shell.qml && -L $HOME/.config/quickshell/overview/WindowPreview.qml ]]
 scripts/desk clock | grep -E "█|[0-9]{2}:[0-9]{2}:[0-9]{2}" >/dev/null
+grep -qx unrelated "$HOME/.zshrc"
+python3 tests/desktop.py
 echo OK

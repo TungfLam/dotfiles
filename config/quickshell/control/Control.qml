@@ -288,7 +288,7 @@ PopupFrame {
                                         if (key === "profile")
                                             return panel.system.profileNames[panel.info.profile] || "—";
                                         if (key === "wallpaper")
-                                            return "Waypaper";
+                                            return "Choose image";
                                         if (key === "dynamic")
                                             return checked ? "Adaptive" : "Static";
                                         if (key === "wifi" && checked)

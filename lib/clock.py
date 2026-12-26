@@ -17,7 +17,10 @@ def digits(screen):
         return ""
     start = min(row.index("█") for row in rows)
     end = max(row.rindex("█") for row in rows) + 1
-    return "\n".join(row[start:end] for row in rows)
+    # Two tty cells per glyph keep the original gaps at twice the font height.
+    blocks = {"  ": " ", "█ ": "▌", " █": "▐", "██": "█"}
+    return "\n".join("".join(blocks[row[i:i+2].ljust(2)]
+                             for i in range(start,end,2)) for row in rows)
 
 
 def render(path=None):

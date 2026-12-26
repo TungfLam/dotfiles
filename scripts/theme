@@ -9,13 +9,13 @@ mode=dark
 [[ ! -f light ]] || mode=light
 base='#1e2029' ink='#cdd6f4' accent='#cba6f7'
 if [[ $mode == light ]]; then base='#eff1f5' ink='#4c4f69' accent='#8839ef'; fi
-if [[ ! -f static && -s wallpaper ]] && matugen image "$(cat wallpaper)" -m "$mode" &&
+rm -f palette
+if [[ ! -f static && -s wallpaper ]] && command -v matugen >/dev/null && matugen image "$(cat wallpaper)" -m "$mode" >&2 &&
    [[ -s palette ]] && grep -Eq '^#[[:xdigit:]]{6}( #[[:xdigit:]]{6}){2}$' palette; then
-  read -r base ink accent < palette
+  read -r base ink accent <<< "$(cat palette)"
 fi
 python3 "$here/../lib/palette.py" "$mode" "$base" "$ink" "$accent"
 read -r base ink accent < current
-printf '[colors.primary]\nbackground="%s"\nforeground="%s"\n[colors.cursor]\ncursor="%s"\n' "$base" "$ink" "$accent" > colors.toml
 printf '* { background: %s; foreground: %s; selected-normal-background: %s; selected-normal-foreground: %s; }\n' "$base" "$ink" "$accent" "$base" > colors.rasi
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
   gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" || :

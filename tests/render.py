@@ -1,6 +1,7 @@
 """Exercise the real Qt Quick layouts with a synthetic compositor and devices."""
 from pathlib import Path
 import os
+import json
 import re
 import shutil
 import subprocess
@@ -12,6 +13,24 @@ out.mkdir(parents=True, exist_ok=True)
 qml = shutil.which("qml6") or "/usr/lib/qt6/bin/qml"
 with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp)
+    fixtures = json.loads(subprocess.check_output(["scripts/desk","walls","list"],env=dict(os.environ,HOME=temp)))
+    shutil.copy("tests/LockPreview.qml",folder)
+    from types import SimpleNamespace
+    import runpy
+    # Sample 23:58:08 in the same 80x24 PTY cell grid as tty-clock.
+    faces = {"2":"71747","3":"71717","5":"74717","8":"75757","0":"75557"}
+    rows=[]
+    for y in range(5):
+        line=" ".join("".join(("██" if int(faces[ch][y]) & bit else "  ") for bit in (4,2,1))
+                      if ch!=":" else (" ██ " if y in (1,3) else "    ") for ch in "23:58:08")
+        rows.append([SimpleNamespace(bg="magenta" if ch=="█" else "default") for ch in line.ljust(80)])
+    screen=SimpleNamespace(buffer=rows+[[SimpleNamespace(bg="default")]*80]*19)
+    cfg=Path("config/hypr/hyprlock.conf").read_text()
+    field,clock,day=map(int,re.findall(r'position = 0, (-?\d+)',cfg))
+    lock=dict(imagePath=next(Path("assets/wallpapers").glob("gargantua*")).resolve().as_uri(),
+              clockText=runpy.run_path("lib/clock.py")["digits"](screen),
+              clockSize=int(re.search(r'font_size = (\d+)',cfg)[1]),clockOffset=clock,
+              dateOffset=day,passwordOffset=field)
     for path in Path("config/quickshell").glob("*/*.qml"):
         if path.parent.name in ("services","capture"):
             continue
@@ -49,12 +68,15 @@ Window {
         id:ld
         anchors.fill:parent
         Component.onCompleted:{
-            if (args[0]==="Overview") setSource("Overview.qml")
+            if (args[0]==="LockPreview") setSource("LockPreview.qml",LOCK_FIXTURE)
+            else if (args[0]==="Wallpapers") setSource("Wallpapers.qml",{items:WALL_FIXTURE})
+            else if (args[0]==="Overview") setSource("Overview.qml")
             else if (args[0]==="Clipboard") setSource("Clipboard.qml")
             else setSource("Control.qml",{system:win.fixture})
         }
         onLoaded:{
-            if (args[0]==="Overview") {
+            if (args[0]==="LockPreview") win.frame=item
+            else if (args[0]==="Overview") {
                 item.toggle()
                 const windows=["Alacritty","Firefox","Thunar","Alacritty","Code"].map((app,i)=>({
                     app:app,title:"Test",id:"0x"+i,ws:i===4?2:1,hidden:i===3,
@@ -86,6 +108,7 @@ Window {
         interval:550;running:true
         onTriggered: {
             if (!frame || frame.y<0 || frame.y+frame.height>win.height || frame.width>win.width) {Qt.exit(2);return}
+            if(args[0]==="LockPreview" && !frame.fits()){Qt.exit(9);return}
             frame.grabToImage(function(r){
                 if (!r.saveToFile(args[0]+args[1]+".png")) { Qt.exit(5);return }
                 if (args[0]==="Overview") {
@@ -96,7 +119,7 @@ Window {
                     if (ld.item.destination!==3) {Qt.exit(6);return}
                     ld.item.drop()
                     ld.item.closeView()
-                } else if (args[0]!=="Clipboard") {
+                } else if (args[0]!=="Clipboard" && args[0]!=="LockPreview") {
                     ld.item.toggle()
                     if (ld.item.shown) {Qt.exit(7);return}
                 }
@@ -104,11 +127,11 @@ Window {
             })
         }
     }
-}''')
+}'''.replace('LOCK_FIXTURE',json.dumps(lock)).replace('WALL_FIXTURE',json.dumps(fixtures['items'])))
     env=dict(os.environ,QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
              QT_LOGGING_RULES="*.warning=true;*.critical=true")
     for width,height in [(1366,768),(1920,1080)]:
-        for name in ["Control","Wifi","Password","Clipboard","Overview"]:
+        for name in ["LockPreview","Wallpapers","Control","Wifi","Password","Clipboard","Overview"]:
             proc = subprocess.run([qml,"Test.qml","--",name,str(width),str(height)],env=env,
                                   cwd=temp,timeout=5,capture_output=True,text=True)
             if proc.returncode or ".qml:" in proc.stderr:

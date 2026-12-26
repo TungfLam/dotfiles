@@ -1,6 +1,36 @@
 # Dotfiles Hyprland
 
-Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V3 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
+Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V4 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
+
+## Nâng cấp V4
+
+Sau khi thay đổi đã có trên Git, chạy các lệnh sau từ bản clone trên Arch. Nếu dùng bản nén, giải nén vào thư mục cố định và bỏ qua dòng git pull.
+
+```bash
+git pull --ff-only
+./install.sh --packages
+./tests/check.sh && ./install.sh --apply
+hyprctl configerrors
+```
+
+Đăng xuất rồi đăng nhập lại một lần để thay tiến trình Quickshell và cách phục hồi ảnh nền. Nếu thiếu tty-clock, xem phần cài tiện ích bên dưới.
+
+### Hình nền
+
+Nhấn nút hình ảnh bên trái CPU hoặc chọn Wallpaper trong Super + A. Mặc định bảng mở ở Desktop. Chọn Desktop, Lock Screen hoặc Both rồi nhấn ảnh để áp dụng ngay. Bảng vẫn mở để thử ảnh tiếp theo. Biểu tượng màn hình và ổ khóa đánh dấu hai lựa chọn. Dùng Esc hoặc nhấn ra ngoài để đóng.
+
+- Nút Import hoặc dấu + sao chép JPG, PNG, WebP vào `~/Pictures/Wallpapers`. Giới hạn 64 megapixel mỗi ảnh. Bản trùng nội dung được dùng lại, tên trùng được thêm số. Ảnh gốc giữ nguyên.
+- Năm ảnh mặc định nằm trong `assets/wallpapers`. Ảnh hiện tại của V3 được ưu tiên cho desktop. Nếu chưa có lựa chọn thì dùng Gargantua. Thư mục `~/.local/share/hybrid/wallpapers` lưu hai liên kết độc lập. Ảnh khóa có hiệu lực từ lần khóa tiếp theo.
+- Lệnh `~/.local/bin/desk wallpaper` mở Quickshell qua IPC. Các lệnh `desk walls list`, `desk walls set desktop /đường/dẫn/ảnh.jpg` và `desk walls restore` hỗ trợ kiểm tra trực tiếp. Có thể thay desktop bằng lock hoặc both. Awww áp dụng ảnh desktop chung cho mọi màn hình. Waypaper vẫn dùng được với hook `desk theme`.
+- Khi bật Adaptive, Matugen tạo màu theo ảnh desktop cho Waybar và terminal. Chọn riêng Lock Screen giữ nguyên bảng màu. Nền Waybar có độ đục 86%, đồng hồ hiển thị HH:MM:SS và DD/MM/YYYY. Ngày trên Hyprlock dùng MM-DD-YYYY.
+
+### Terminal
+
+Alacritty mở Zsh riêng bằng ZDOTDIR. Cấu hình giữ nguyên ~/.zshrc, dùng lịch sử chung, gợi ý, tô cú pháp và hoàn thành lệnh. Mở terminal mới để nhận cấu hình. Chuột phải dán, Shift + Enter gửi ESC rồi Enter. Khi xếp ô, Hyprland quyết định kích thước cửa sổ.
+
+Fastfetch chạy khi mở Alacritty tương tác. Tệp Fastfetch từ Manjaro được liên kết vào cấu hình tài khoản và sao lưu bản cũ nếu có. Logo uwuntu, tiêu đề cá nhân và mục tra IP công khai được giữ nguyên. Truy vấn IP cần kết nối mạng và có thể làm chậm dấu nhắc. Alacritty đổi màu ANSI và hai màu 213, 216 qua palette.
+
+[Thư viện ảnh](previews/Wallpapers.png) · [Mô phỏng bố cục khóa bằng Qt](previews/LockPreview.png)
 
 ## Desktop Hybrid
 
@@ -12,12 +42,12 @@ Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết c�
 | Menu | Rofi mở ứng dụng và menu nguồn |
 | Thông báo | SwayNC quản lý thông báo và lịch sử, SwayOSD hiển thị âm lượng và độ sáng |
 | Khóa và nghỉ | Hyprlock, Hypridle |
-| Hình nền | Waypaper + Awww |
+| Hình nền | Quickshell + Awww, Waypaper tùy chọn |
 | Font | Inter cho giao diện, JetBrainsMono Nerd Font cho terminal, Noto Color Emoji |
 
 Nhấn cụm trạng thái bên phải Waybar để mở Control Center. Đặt Wi-Fi, Bluetooth, âm lượng, chọn thiết bị âm thanh, độ sáng, pin, chế độ nguồn, Dark Style, Night Light, Không làm phiền, hình nền, chụp màn hình và menu nguồn ở đây.
 
-Mặc định dùng màu động và Dark Style. Khi đổi hình nền, Matugen cập nhật mọi thành phần có template. Dự kiến tích hợp Hyprland, Waybar, Quickshell, Rofi, SwayNC, SwayOSD, Hyprlock, Alacritty và Zathura. Dùng Minimal Pastel khi chọn màu cố định hoặc khi tạo màu động thất bại. Cho phép đổi sáng/tối và bật tắt Hyprsunset độc lập.
+Mặc định dùng màu động và Dark Style. Khi đổi hình nền desktop, Matugen cập nhật mọi thành phần có template. Dự kiến tích hợp Hyprland, Waybar, Quickshell, Rofi, SwayNC, SwayOSD, Hyprlock, Alacritty và Zathura. Dùng Minimal Pastel khi chọn màu cố định hoặc khi tạo màu động thất bại. Cho phép đổi sáng/tối và bật tắt Hyprsunset độc lập.
 
 ## Phím tắt
 
@@ -82,7 +112,7 @@ Dùng tài khoản thường với thư mục cấu hình mặc định `~/.conf
 ./install.sh --apply         # Liên kết cấu hình và tạo màu ban đầu
 ```
 
-Cài riêng Waypaper và VS Code Microsoft nếu chưa có. Với máy đã có yay, xem lại PKGBUILD khi chạy `yay -S --needed waypaper visual-studio-code-bin`. Script không tự chạy AUR helper. Kiểm tra lệnh `waypaper` và `code` trước khi dùng.
+Cài riêng VS Code Microsoft nếu chưa có. Waypaper chỉ là lựa chọn bổ sung. Với máy đã có yay, xem lại PKGBUILD khi chạy `yay -S --needed waypaper visual-studio-code-bin`. Script không tự chạy AUR helper. Kiểm tra lệnh `waypaper` và `code` trước khi dùng.
 
 Nếu chưa có dịch vụ mạng, Bluetooth hay quản lý điện năng khác, bật các dịch vụ tương ứng bằng `sudo systemctl enable --now NetworkManager bluetooth power-profiles-daemon`. Nếu chưa dùng trình đăng nhập khác, bật SDDM cho lần khởi động kế tiếp bằng `sudo systemctl enable sddm`. Các lệnh này không chạy tự động để tránh thay đổi dịch vụ hiện có. Chọn phiên Hyprland khi đăng nhập. Alacritty chạy Zsh riêng, không thay login shell.
 
@@ -134,7 +164,7 @@ Kéo cửa sổ ở hàng dưới lên một workspace hoặc dấu +. Khi thàn
 
 ### Quick Settings và Waybar
 
-Super + A mở hoặc đóng bảng đang chạy nền. Nút mũi tên cạnh âm lượng, Wi-Fi, Bluetooth và Power Mode mở lựa chọn ngay dưới hàng. Nhấn loa để tắt tiếng. Nhập mật khẩu Wi-Fi cá nhân rồi nhấn Enter. Các tùy chọn nâng cao, ghép đôi thiết bị mới và Waypaper dùng ứng dụng riêng.
+Super + A mở hoặc đóng bảng đang chạy nền. Nút mũi tên cạnh âm lượng, Wi-Fi, Bluetooth và Power Mode mở lựa chọn ngay dưới hàng. Nhấn loa để tắt tiếng. Nhập mật khẩu Wi-Fi cá nhân rồi nhấn Enter. Các tùy chọn nâng cao và ghép đôi thiết bị mới dùng ứng dụng riêng.
 
 Đồng hồ ở giữa. CPU, RAM, lưu lượng tải xuống và tải lên cập nhật mỗi giây. Nhiệt độ CPU và từng GPU xuất hiện khi có cảm biến hwmon đọc được. Rê chuột lên cụm nhiệt độ để xem tải GPU nếu driver xuất `gpu_busy_percent`. GPU đang ngủ được bỏ qua để tiết kiệm pin.
 

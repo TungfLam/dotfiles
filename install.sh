@@ -68,7 +68,11 @@ if [[ $mode == --apply ]]; then
     fi
   done
   mkdir -p "$HOME/Pictures/Wallpapers"
-  "$PWD/scripts/desk" theme
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    "$PWD/scripts/desk" walls restore || "$PWD/scripts/desk" walls init
+  else
+    "$PWD/scripts/desk" walls init
+  fi
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     "$PWD/scripts/desk" shell >/dev/null 2>&1 &
     hyprctl reload
