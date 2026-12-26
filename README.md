@@ -1,25 +1,20 @@
 # Dotfiles Hyprland
 
-Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V7 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
+Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V8 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
 
-## Nâng cấp V7
+## Nâng cấp V8
 
-Sau khi thay đổi đã có trên Git, chạy các lệnh sau từ bản clone trên Arch. Nếu dùng bản nén, giải nén vào thư mục cố định và bỏ qua dòng git pull.
+Từ V7, chạy `./update.sh` trong bản clone trên Arch sau khi mã mới đã lên Git. Nếu dùng bản nén, giải nén vào thư mục cố định và chạy `./tests/check.sh && ./install.sh --apply`. Không cần cài thêm gói hay cài lại SDDM.
 
-```bash
-git pull --ff-only
-./install.sh --packages
-./tests/check.sh && ./install.sh --apply
-hyprctl configerrors
-```
+Waybar dùng bốn ô trắng ngà pha màu hình nền. Wi-Fi và Bluetooth hiển thị tối đa 7 ký tự đầu cùng ba dấu chấm nếu tên dài hơn. Theo chiều rộng logic nhỏ nhất, dưới 1680 px còn 5 ký tự, dưới 1520 còn 3 và dưới 1400 chỉ hiện icon. Rê chuột để xem tên đầy đủ. Các chỉ số phần cứng giữ chỗ kể cả khi GPU ngủ.
 
-Từ V6 lên V7, đăng xuất và đăng nhập lại một lần để nạp con trỏ, Waybar, Hypridle và tiến trình theo dõi cửa sổ. Giữ nguyên theme SDDM đã cài. Nếu máy đã có `hyprcursor` và `rsvg-convert`, có thể dùng riêng `./update.sh` sau khi đồng bộ mã lên Git.
+Alacritty chuyển màu qua 16 bước trong 800 ms khi đổi ảnh nền cùng chế độ sáng hoặc tối. Khi đổi giữa hai chế độ, terminal áp dụng cặp màu chữ và nền mới cùng lúc để giữ độ tương phản. SwayNC và SwayOSD dùng hiệu ứng CSS khi ứng dụng nạp lại bảng màu. Rofi nhận bảng màu ở lần mở sau.
 
 [Xem Alt + Tab](previews/Switcher.png) · [Kéo cửa sổ](previews/DragPreview.png) · [Menu nguồn](previews/PowerMenu.png) · [Quick Settings](previews/Control.png) · [HybridMist](previews/Cursors.png)
 
 ### Cửa sổ và chuột
 
-- Nhấn nhanh Alt + Tab để chuyển ngay. Giữ Alt hơn 120 ms để xem tối đa năm thẻ một lần. Tab, Shift + Tab và phím mũi tên đổi lựa chọn. Thả Alt, Enter hoặc nhấn vào thẻ để xác nhận. Esc hủy. Cửa sổ ẩn có dấu mắt gạch chéo và chỉ hiện lại khi được chọn.
+- Alt + Tab hiển thị ngay khi danh sách cửa sổ sẵn sàng, tối đa năm thẻ một lần. Tab, Shift + Tab và phím mũi tên đổi lựa chọn. Thả Alt, Enter hoặc nhấn vào thẻ để xác nhận. Esc hủy. Cửa sổ ẩn có dấu mắt gạch chéo và chỉ hiện lại khi được chọn.
 - Con trỏ giữ nguyên vị trí khi đổi focus. Nếu trỏ ở A và Alt + Tab sang B, bạn có thể di chuột trong A mà vẫn gõ ở B. Bấm A để lấy lại focus hoặc rê sang cửa sổ khác.
 - Super + mũi tên đổi chỗ với ô chung cạnh gần nhất. Với cửa sổ nổi, mỗi bước đi 48 px theo hướng chọn, giữ kích thước và dừng ở mép vùng làm việc.
 - Giữ Super và kéo chuột trái ít nhất 8 px. Thả giữa một cửa sổ để đổi chỗ hoặc trong 1/4 sát cạnh để chia đôi theo hướng mũi tên. Esc hoặc thả ở khoảng trống để hủy. Chỉ khi thả mới thay đổi bố cục. Với lưới có nhiều cách chia hoặc ô quá nhỏ, biểu tượng hai mũi tên báo trước thao tác đổi chỗ. Kích thước thực có thể khác khi ứng dụng giới hạn kích thước tối thiểu.
@@ -27,11 +22,24 @@ Từ V6 lên V7, đăng xuất và đăng nhập lại một lần để nạp c
 
 ### Giữ máy thức và menu nguồn
 
-Trong Super + A, bấm cốc cà phê để giữ máy thức tới khi bấm lại hoặc thoát phiên. Cốc sáng màu vàng khi bật. Super + L và khóa trước khi suspend vẫn hoạt động. Nút nguồn mở cùng menu với Super + Esc. Lock và Suspend chạy ngay. Log out, Restart và Power off yêu cầu xác nhận cùng lựa chọn trong bốn giây. Có thể dùng ←, →, Enter và Esc. Super + phím nhân bên bàn phím số chọn sẵn Power off.
+Trong Super + A, biểu tượng chuông trên cùng bật hoặc tắt Do Not Disturb. Bấm ô Caffeine cạnh Power Mode để giữ máy thức tới khi bấm lại hoặc thoát phiên. Cốc sáng màu vàng khi bật. Super + L và khóa trước khi suspend vẫn hoạt động. Nút nguồn mở cùng menu với Super + Esc. Lock và Suspend chạy ngay. Log out, Restart và Power off yêu cầu xác nhận cùng lựa chọn trong bốn giây. Có thể dùng ←, →, Enter và Esc. Super + phím nhân bên bàn phím số chọn sẵn Power off.
 
 ### Chụp màn hình
 
-Nếu không hiện bảng chụp trong 1,2 giây, Slurp cho phép kéo vùng chụp trực tiếp. Esc hủy. Chạy `~/.local/bin/desk capture-status` để xem trạng thái IPC và bước gần nhất. Nếu thời gian không đổi khi nhấn phím, kiểm tra `hyprctl configerrors` và thử `~/.local/bin/desk capture` để phân biệt lỗi phím tắt với lỗi mở bảng.
+Super + Shift + S lưu tạm ảnh từng màn hình trong thư mục riêng dưới `$XDG_RUNTIME_DIR`. Chọn bằng các nút trên [thanh công cụ](previews/Capture.png) hoặc bàn phím.
+
+| Phím | Thao tác |
+|---|---|
+| 1 | Kéo chọn vùng, mặc định khi mở |
+| 2 | Rê và nhấn để chọn khung cửa sổ, giữ phần bị che trên ảnh |
+| 3 | Chọn toàn bộ màn hình, nhấn trên màn hình khác để chuyển |
+| Enter | Lưu PNG từ ảnh đã đóng băng và sao chép vào clipboard |
+| R | Đóng giao diện rồi quay trực tiếp trong khung đã chọn |
+| Esc hoặc × | Hủy |
+
+Kéo cạnh hoặc góc để sửa kích thước, kéo bên trong để di chuyển. Nhấn lại Super + Shift + S khi đang quay để dừng. Tệp tạm được xóa khi kết thúc. Sau khi ứng dụng bị ngắt bất thường, lần chụp sau dọn thư mục tạm cũ hơn một giờ.
+
+Nếu giao diện chưa sẵn sàng sau 1,2 giây kể từ lúc lấy ảnh, Slurp cho phép kéo vùng thay thế và vẫn dùng ảnh đã đóng băng. Khi Grim không lấy được ảnh ban đầu, Slurp chuyển sang chụp trực tiếp. Esc hủy. Chạy `~/.local/bin/desk capture-status` để xem trạng thái IPC và bước gần nhất. Nếu thời gian không đổi khi nhấn phím, kiểm tra `hyprctl configerrors` và thử `~/.local/bin/desk capture` để phân biệt lỗi phím tắt với lỗi mở bảng.
 
 
 ### Đăng nhập và khóa màn hình
@@ -218,7 +226,7 @@ Kéo cửa sổ ở hàng dưới lên một workspace hoặc dấu +. Bảng v�
 
 Super + A mở hoặc đóng bảng đang chạy nền. Nút mũi tên cạnh âm lượng, Wi-Fi, Bluetooth và Power Mode mở lựa chọn ngay dưới hàng. Nhấn loa để tắt tiếng. Nhập mật khẩu Wi-Fi cá nhân rồi nhấn Enter. Các tùy chọn nâng cao và ghép đôi thiết bị mới dùng ứng dụng riêng.
 
-Đồng hồ ở giữa. CPU, RAM, lưu lượng tải xuống và tải lên cập nhật mỗi giây. Nhiệt độ CPU và từng GPU xuất hiện khi có cảm biến hwmon đọc được. Tải GPU hiện trực tiếp khi driver xuất `gpu_busy_percent`. Thứ tự là CPU, dung lượng đã dùng trên `/`, RAM, dGPU, iGPU. Ổ đĩa cập nhật mỗi 10 giây. Rê chuột để xem dung lượng theo GiB, gồm cả `/home` nếu nằm trên thiết bị khác. Thiết bị chưa phân loại ghi GPU, chỉ số thiếu ghi —. GPU đang ngủ được bỏ qua để tiết kiệm pin.
+Đồng hồ ở giữa. CPU, RAM, lưu lượng tải xuống và tải lên cập nhật mỗi giây. Nhiệt độ CPU và từng GPU xuất hiện khi có cảm biến hwmon đọc được. Tải GPU hiện trực tiếp khi driver xuất `gpu_busy_percent`. Thứ tự là CPU, dung lượng đã dùng trên `/`, RAM, dGPU, iGPU. Ổ đĩa cập nhật mỗi 10 giây. Rê chuột để xem dung lượng theo GiB, gồm cả `/home` nếu nằm trên thiết bị khác. Thiết bị chưa phân loại ghi GPU, chỉ số thiếu ghi —. GPU đang ngủ hiện dấu gạch ngang và không bị đánh thức để đọc cảm biến.
 
 ### Clipboard
 

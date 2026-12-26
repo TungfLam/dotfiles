@@ -2,7 +2,7 @@
 * { font-family: Inter, "JetBrainsMono Nerd Font", sans-serif; font-size: 12px; font-weight: 600; min-height: 0; }
 window#waybar, #custom-meter, #network.rate { transition: background-color 800ms ease, color 800ms ease; }
 window#waybar { background: alpha(@bar, 0.86); color: @ink; border-radius: 9px; }
-#workspaces, #custom-wallpaper, #tray, #links, #wireplumber, #battery, #clock, #custom-notification, #custom-control, #custom-record {
+#workspaces, #custom-wallpaper, #tray, #custom-wifi, #custom-bt, #wireplumber, #battery, #clock, #custom-notification, #custom-control, #custom-record {
   margin: 5px 3px; padding: 0 8px; border-radius: 6px; background: alpha(@surface, 0.85);
   transition: background-color 800ms ease, color 800ms ease;
 }
@@ -15,22 +15,24 @@ window#waybar { background: alpha(@bar, 0.86); color: @ink; border-radius: 9px; 
 #workspaces button.urgent, #custom-record, #battery.critical { color: @red; }
 #clock { color: @ink; }
 #custom-notification { color: @gold; }
-#links, #battery { color: @blue; }
-#network:not(.rate), #bluetooth {
-  font-family: "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font";
-  font-size: 17px; min-width: 24px; padding: 0 3px;
+#custom-wifi, #custom-bt, #battery, #wireplumber {
+  background: @ivory; color: #252431; padding: 0 9px;
+  font-family: "JetBrainsMono Nerd Font", monospace; font-weight: 700;
 }
-#bluetooth { font-size: 16px; }
-#bluetooth.off, #bluetooth.disabled, #network.disconnected, #wireplumber.muted { color: @muted; }
-#wireplumber { color: @pink; }
-#battery.charging { color: @green; }
+#battery, #wireplumber { min-width: 56px; }
+#battery.critical { color: #942439; }
+#battery.charging { color: #19533a; }
+#custom-wifi:hover, #custom-bt:hover, #wireplumber:hover, #battery:hover {
+  background: shade(@ivory,.94); color: #191822;
+}
 #custom-control { background: @pink; color: @base; margin-right: 10px; padding: 0 12px 0 9px; }
-#workspaces button:hover, #wireplumber:hover, #links:hover, #battery:hover, #custom-notification:hover { background: @hover; box-shadow: none; text-shadow: none; }
+#workspaces button:hover, #custom-notification:hover { background: @hover; box-shadow: none; text-shadow: none; }
 #custom-control:hover { background: @accent; }
 tooltip { background: @base; border: 1px solid @line; border-radius: 10px; }
 tooltip label { color: @ink; }
 #custom-meter, #network.rate { background: alpha(@surface, 0.85); margin: 5px 4px; border-radius: 6px; padding: 0 9px; }
-#network.rate { color: @green; min-width: 146px; }
+#network.rate { color: @green; min-width: 158px; font-size: 11px; font-family: "JetBrainsMono Nerd Font", monospace; }
 #clock { font-size: 16px; font-weight: 700; background: transparent; }
 #custom-wallpaper { color: @accent; font-size: 15px; }
 #custom-wallpaper:hover { background: @hover; }
+#custom-meter { font-family: "JetBrainsMono Nerd Font", monospace; font-size: 11px; }

@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory() as temp:
         greeter=greeter.replace(model+".lastIndex","0").replace("model:"+model,'model:[{name:"'+label+'"}]')
     (folder/"Sddm.qml").write_text(greeter.replace("sddm.canReboot","true").replace("sddm.canPowerOff","true"))
     shutil.copy("config/quickshell/drag/Layout.js",folder)
+    shutil.copy("config/quickshell/services/Links.js",folder)
     (folder/"qmldir").write_text("singleton ThemeReader 1.0 ThemeReader.qml\n")
     for path in Path("config/quickshell").glob("*/*.qml"):
         if path.parent.name == "services":
@@ -66,7 +67,8 @@ with tempfile.TemporaryDirectory() as temp:
             src=src.replace("Scope {","Item { anchors.fill:parent").replace("Variants {","Repeater {").replace("Quickshell.screens","[{x:0,y:0}]")
             src=re.sub(r"^ +(?:screen:|WlrLayershell|exclusionMode:|onBackingWindowVisibleChanged:).*","",src,flags=re.M)
             src=re.sub(r"            anchors \{[^}]*\}","",src)
-            src=src.replace("id: overlay","id: overlay; readonly property bool backingWindowVisible: visible; onBackingWindowVisibleChanged: controller.mappedChangedBy(visible?1:-1)")
+            src=src.replace("id: overlay","id: overlay; readonly property bool backingWindowVisible: visible")
+            src=src.replace("asynchronous: true","asynchronous: false")
         (folder/path.name).write_text(src)
     (folder/"Process.qml").write_text("""import QtQuick
 QtObject { property var command;property bool running;property QtObject stdout;signal exited(int code,int status) }""")
@@ -75,7 +77,15 @@ QtObject { signal streamFinished(); property string text }""")
     (folder/"ScreencopyView.qml").write_text("""import QtQuick
 Item { property var captureSource;property bool live;property bool hasContent:false }""")
     (folder/"Test.qml").write_text('''import QtQuick
+import "Links.js" as Links
 Window {
+    Component.onCompleted:{
+        const data={wifi:true,bt:true,ssid:{name:"A&B<123456"},connectedNames:["Old","Headphones"]}
+        const wifi=JSON.parse(Links.format("wifi",data,1920))
+        if (!wifi.text.endsWith("A&amp;B&lt;123...") || !wifi.tooltip.endsWith("456")) Qt.exit(31)
+        if (!JSON.parse(Links.format("bt",data,1920)).text.endsWith("Headpho...")) Qt.exit(32)
+        if (JSON.parse(Links.format("bt",data,1366)).text.includes("Head")) Qt.exit(33)
+    }
     id:win
     property var args: Qt.application.arguments.slice(-3)
     width:Number(args[1]);height:Number(args[2]);visible:true
@@ -87,6 +97,23 @@ Window {
         message:"",passwordNetwork:args[0]==="Password"?{}:null,networks:[{name:"Studio 5G",active:true},{name:"Home"},{name:"Guest"},{name:"Workshop"},{name:"Studio"}],
         paired:[{name:"Headphones"}],outputs:[{name:"Speakers"}],profiles:[{name:"Balanced"}],resetNetwork:()=>{}
     })
+    Timer {
+        id:captureCheck
+        interval:160
+        onTriggered:{
+            const item=ld.item,tool=item.owner
+            if(!tool || item.state!=="ready") {Qt.exit(14);return}
+            tool.mode(2)
+            if(tool.box.width!==win.width) Qt.exit(28)
+            tool.mode(0)
+            tool.bounds(400,400,-10,100)
+            if(tool.box.x!==0 || tool.box.height!==300) Qt.exit(29)
+            tool.mode(1)
+            tool.windowAt(100,100)
+            tool.fixed=true
+            if(tool.box.width!==750) {console.warn(tool.box,tool.width,tool.height,JSON.stringify(tool.display),JSON.stringify(tool.session.snapshot));Qt.exit(30)}
+        }
+    }
     Loader {
         id:ld
         anchors.fill:parent
@@ -102,12 +129,14 @@ Window {
         }
         onLoaded:{
             if (args[0]==="Capture") {
+                const fixture={screens:[{x:0,y:0,image:LOCK_FIXTURE.imagePath}],windows:[[85,90,750,450]]}
                 for(let i=0;i<50;i++){
-                    item.open(String(Date.now()+1200))
-                    if(item.state!=="ready") {Qt.exit(14);return}
+                    item.open(String(Date.now()+1200),fixture)
+                    if(!item.active) {Qt.exit(35);return}
                     item.cancel()
                 }
-                item.open(String(Date.now()+1200))
+                item.open(String(Date.now()+1200),fixture)
+                captureCheck.start()
                 win.frame=item
             } else if (["Sddm","LockPreview"].includes(args[0])) win.frame=item
             else if (args[0]==="PowerMenu") {
@@ -121,9 +150,13 @@ Window {
                 if (item.armed!==-1) Qt.exit(17)
                 win.frame=item.body
             } else if (args[0]==="Switcher") {
-                const windows=["Alacritty","Firefox","Thunar","Alacritty","Code","Loupe"].map((app,i)=>({
+                const windows=["Alacritty","Firefox","Thunar","Alacritty","Code","Thunar"].map((app,i)=>({
                     app:app,title:["Terminal","Firefox","Home","Server","Editor","Photos"][i],id:"0x"+i,ws:1,hidden:i===3
                 }))
+                item.cached={windows:windows,current:1,active:"0x0"}
+                item.step(1)
+                if(!item.shown || item.body.opacity!==1) {console.warn(item.shown,item.body.opacity); Qt.exit(34)}
+                item.cancel()
                 item.step(1)
                 item.commit()
                 item.acceptSnapshot({windows:windows,current:1,active:"0x0"})
@@ -222,14 +255,14 @@ Window {
         }
     }
 }'''.replace('LOCK_FIXTURE',json.dumps(lock)).replace('WALL_FIXTURE',json.dumps(fixtures['items'])))
-    env=dict(os.environ,QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
+    env=dict(os.environ,QT_FORCE_STDERR_LOGGING="1",QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
              QT_LOGGING_RULES="*.warning=true;*.critical=true")
     for width,height in [(1366,768),(1920,1080),(2560,1440)]:
         for name in ["Switcher","PowerMenu","DragPreview","LockPreview","Sddm","Capture","Wallpapers","Control","Wifi","Password","Clipboard","Overview"]:
             proc = subprocess.run([qml,"Test.qml","--",name,str(width),str(height)],env=env,
                                   cwd=temp,timeout=5,capture_output=True,text=True)
             if proc.returncode or ".qml:" in proc.stderr:
-                sys.exit(f"{name} {width} ({proc.returncode}) {proc.stderr[:1500]}")
+                sys.exit(f"{name} {width} ({proc.returncode}) {proc.stdout[:700]} {proc.stderr[:1500]}")
             if width==1366 and name!="Password":
                 shutil.copy(folder/f"{name}{width}.png",out/f"{name}.png")
             print(name,width,"OK")

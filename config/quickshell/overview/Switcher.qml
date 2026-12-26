@@ -7,6 +7,7 @@ import "../components"
 PopupFrame {
     id: panel
     persistent: true
+    instantOpen: true
     centered: true
     panelOpacity: .95
     property var windows: []
@@ -25,18 +26,20 @@ PopupFrame {
             generation++
             active = true
             released = false
-            pending = 0
+            pending = delta
             selected = -1
             windows = []
-            delay.restart()
+
             watchdog.restart()
-            load()
+            if (cached) acceptSnapshot(cached)
+            else load()
+            return
         }
         if (!windows.length) pending += delta
         else selected = (selected + delta + windows.length) % windows.length
     }
     function load() {
-        if (!active || reader.running) return
+        if (reader.running) return
         reader.generation = generation
         reader.running = true
     }
@@ -49,7 +52,7 @@ PopupFrame {
         const start = at >= 0 ? at : pending > 0 ? -1 : 0
         selected = ((start + pending) % windows.length + windows.length) % windows.length
         if (released) commit()
-        else if (!delay.running) reveal()
+        else reveal()
     }
     function reveal() {
         if (!active || !windows.length || shown) return
@@ -66,12 +69,18 @@ PopupFrame {
     }
     function cancel() {
         active = false
-        delay.stop()
+        invalidate()
+
         watchdog.stop()
         if (shown) dismiss()
     }
     onShownChanged: if (!shown && active) cancel()
-    Timer { id: delay; interval: 120; onTriggered: panel.reveal() }
+    property var cached: null
+    Timer { id: warm; interval: 75; running: true; onTriggered: if (!panel.active) panel.load() }
+    function invalidate() {
+        cached=null
+        if (!active) { generation++; warm.restart() }
+    }
     Timer { id: watchdog; interval: 30000; onTriggered: panel.cancel() }
     Process {
         id: reader
@@ -79,19 +88,24 @@ PopupFrame {
         command: [panel.desk, "switch-data"]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!panel.active) return
                 if (reader.generation !== panel.generation) {
-                    Qt.callLater(panel.load)
+                    if (panel.active) Qt.callLater(panel.load)
+                    else warm.restart()
                     return
                 }
-                if (!text.trim()) panel.cancel()
-                else panel.acceptSnapshot(JSON.parse(text))
+                if (!text.trim()) { if (panel.active) panel.cancel() }
+                else {
+                    const data=JSON.parse(text)
+                    if (panel.active) panel.acceptSnapshot(data)
+                    else panel.cached=data
+                }
             }
         }
     }
     Connections {
         target: Hyprland
         function onRawEvent(event) {
+            if (["activewindowv2","closewindow","openwindow","movewindowv2","workspacev2","focusedmon","windowtitlev2"].includes(event.name)) panel.invalidate()
             if (!panel.active) return
             if (event.name === "workspacev2") panel.cancel()
             if (event.name !== "closewindow") return

@@ -9,23 +9,33 @@ Scope {
     property string state: "idle"
     property bool active: state === "opening" || state === "ready"
     property int mapped: 0
-    function open(id) {
+    property var snapshot: ({screens:[],windows:[]})
+    property var owner: null
+    property int mode: 0
+    property string desk: Quickshell.env("HOME") + "/.local/bin/desk"
+    function open(id,data) {
         if (active) return "busy"
         if (Number(id) <= Date.now()) return "expired"
         token = id
+        snapshot = data
+        owner = null
+        mode = 0
         state = "opening"
         expiry.restart()
         return "opening"
     }
-    function cancel() {
+    function cancel(fallback=false) {
+        if (!active) return
         expiry.stop()
         state = "cancelled"
+        if (!fallback && snapshot.session) Quickshell.execDetached([desk,"discard",snapshot.session])
+        snapshot = {screens:[],windows:[]}
     }
     function mappedChangedBy(delta) {
         mapped += delta
-        if (mapped > 0 && state === "opening") {
+        if (mapped === snapshot.screens.length && state === "opening") {
             expiry.stop()
-            state = "ready"
+            Qt.callLater(() => { if (state==="opening" && mapped===snapshot.screens.length) state="ready" })
         }
     }
     Timer {
@@ -35,146 +45,36 @@ Scope {
     }
     Variants {
         model: Quickshell.screens
-
         PanelWindow {
             id: overlay
-
             required property var modelData
-
             screen: modelData
-            visible: controller.active
-            onBackingWindowVisibleChanged: controller.mappedChangedBy(backingWindowVisible ? 1 : -1)
-            onVisibleChanged: {
-                selection.origin = Qt.point(0,0)
-                selection.end = selection.origin
-                if (visible) selection.forceActiveFocus()
+            readonly property var frame: controller.snapshot.screens.find(m=>m.name===modelData.name)
+            readonly property bool ready: backingWindowVisible && photo.status===Image.Ready
+            onReadyChanged: controller.mappedChangedBy(ready?1:-1)
+            visible: controller.active && !!frame && photo.status===Image.Ready
+            onVisibleChanged: if (visible) {
+                tools.clearBox()
+                if (!controller.owner || modelData.name===controller.snapshot.focused) controller.owner=tools
+                tools.forceActiveFocus()
             }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            color: "transparent"
-
-            anchors {
-                top: true
-                bottom: true
-                right: true
-                left: true
-            }
-
-            MouseArea {
-                id: selection
-
-                property point origin
-                property point end
-
+            anchors { top:true; bottom:true; left:true; right:true }
+            Image {
+                id: photo
                 anchors.fill: parent
-                focus: true
-                Keys.onEscapePressed: controller.cancel()
-                onPressed: (mouse) => {
-                    origin = Qt.point(mouse.x, mouse.y);
-                    end = origin;
-                }
-                onPositionChanged: (mouse) => {
-                    if (pressed)
-                        end = Qt.point(Math.max(0, Math.min(width, mouse.x)), Math.max(0, Math.min(height, mouse.y)));
-
-                }
-
-                Rectangle {
-                    id: region
-
-                    x: Math.floor(Math.min(selection.origin.x, selection.end.x))
-                    y: Math.floor(Math.min(selection.origin.y, selection.end.y))
-                    width: 2 * Math.floor(Math.abs(selection.origin.x - selection.end.x) / 2)
-                    height: 2 * Math.floor(Math.abs(selection.origin.y - selection.end.y) / 2)
-                    color: "transparent"
-                    border.color: ThemeReader.theme.accent
-                    border.width: 2
-                }
-
-                Repeater {
-                    model: [[0, 0, selection.width, region.y], [0, region.y, region.x, region.height], [region.x + region.width, region.y, selection.width, region.height], [0, region.y + region.height, selection.width, selection.height]]
-
-                    Rectangle {
-                        required property var modelData
-
-                        x: modelData[0]
-                        y: modelData[1]
-                        width: modelData[2]
-                        height: modelData[3]
-                        color: "#77000000"
-                    }
-
-                }
-
+                cache: false
+                asynchronous: true
+                source: controller.active && overlay.frame ? overlay.frame.image : ""
             }
-
-            Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 22
-                color: ThemeReader.theme.base
-                radius: 10
-                width: 418
-                height: 58
-                visible: !selection.pressed
-
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 10
-
-                    Text {
-                        width: 114
-                        height: 38
-                        verticalAlignment: Text.AlignVCenter
-                        color: ThemeReader.theme.ink
-                        text: region.width && region.height ? region.width + " × " + region.height : "Select area"
-                    }
-
-                    Repeater {
-                        model: [["Capture", "shot"], ["Record", "record"], ["Cancel", "exit"]]
-
-                        Rectangle {
-                            required property var modelData
-
-                            width: 82
-                            height: 38
-                            radius: 7
-                            color: ThemeReader.theme.accent
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: parent.modelData[0]
-                                color: ThemeReader.theme.base
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: {
-                                    const action = parent.modelData[1];
-                                    if (action === "exit") {
-                                        controller.cancel();
-                                        return ;
-                                    }
-                                    if (!region.width || !region.height)
-                                        return ;
-
-                                    const geometry = (overlay.screen.x + region.x) + "," + (overlay.screen.y + region.y) + " " + region.width + "x" + region.height;
-                                    controller.cancel()
-                                    Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/desk", action, geometry]);
-                                }
-                            }
-
-                        }
-
-                    }
-
-                }
-
+            Selection {
+                id: tools
+                anchors.fill: parent
+                session: controller
+                display: overlay.frame || {x:0,y:0}
             }
-
         }
-
     }
-
 }

@@ -61,7 +61,7 @@ Rectangle {
             anchors.centerIn: parent
             visible: !rows.count
             text: "No devices available"
-            color: detail.theme.muted
+            color: detail.theme.ink
         }
         delegate: Rectangle {
             required property var modelData
@@ -102,7 +102,7 @@ Rectangle {
         echoMode: TextInput.Password
         placeholderText: "Wi-Fi password · Enter to connect"
         color: detail.theme.ink
-        placeholderTextColor: detail.theme.muted
+        placeholderTextColor: detail.theme.ink
         background: Rectangle {
             radius: 8
             color: detail.theme.base

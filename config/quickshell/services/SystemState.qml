@@ -115,6 +115,12 @@ Scope {
                 active: d.connected,
                 object: d
             })) : []
+    property var connectedNames: []
+    onPairedChanged: {
+        const now = paired.filter(d=>d.active).map(d=>d.name)
+        connectedNames = connectedNames.filter(name=>now.includes(name))
+                         .concat(now.filter(name=>!connectedNames.includes(name)))
+    }
     property var outputs: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio).map(n => ({
                 name: n.description || n.name,
                 active: n === root.sink,

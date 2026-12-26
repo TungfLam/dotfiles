@@ -42,10 +42,10 @@ PopupFrame {
             menu: true
         },
         {
-            key: "dnd",
-            label: "Do Not Disturb",
-            icon: "",
-            tone: "pink"
+            key: "caffeine",
+            label: "Caffeine",
+            icon: "",
+            tone: "gold"
         },
         {
             key: "dynamic",
@@ -61,7 +61,7 @@ PopupFrame {
         }
     ]
     persistent: true
-    panelOpacity: 0.82
+    panelOpacity: 0.92
     required property var system
     property var info: system.stats
     cardHeight: main.height + 98
@@ -104,6 +104,7 @@ PopupFrame {
         interval: 270
         onTriggered: panel.system.refresh()
     }
+    Timer { id: captureAfterClose; interval: 175; onTriggered: Quickshell.execDetached([panel.desk,"capture"]) }
     Item {
         parent: panel.body
         anchors.fill: parent
@@ -118,7 +119,7 @@ PopupFrame {
             y: 27
             width: parent.width - 176
             font.pixelSize: 12
-            color: panel.system.message ? panel.theme.red : panel.theme.muted
+            color: panel.system.message ? panel.theme.red : panel.theme.ink
             text: panel.system.message || (panel.info.host || "Desktop") + (panel.system.battery && panel.system.battery.isPresent ? "  ·  " + Math.round(panel.system.battery.percentage * 100) + "%" : "")
         }
         Row {
@@ -127,19 +128,19 @@ PopupFrame {
             y: 3
             UiButton {
                 tones: panel.theme
-                glyph: ""
-                tint: tones.gold
-                selected: !!panel.info.caffeine
-                ToolTip.visible: coffeeHover.hovered
-                ToolTip.text: selected ? "Caffeine · Keep awake until logout" : "Caffeine · Off"
-                HoverHandler { id: coffeeHover }
-                onChosen: panel.run(["caffeine"])
+                glyph: ""
+                tint: tones.pink
+                selected: !!panel.info.dnd
+                ToolTip.visible: dndHover.hovered
+                ToolTip.text: selected ? "Do Not Disturb · On" : "Do Not Disturb · Off"
+                HoverHandler { id: dndHover }
+                onChosen: panel.run(["dnd"])
             }
             UiButton {
                 tones: panel.theme
                 glyph: "󰹑"
                 tint: tones.blue
-                onChosen: panel.run(["capture"], true)
+                onChosen: { panel.dismiss(); captureAfterClose.restart() }
             }
             UiButton {
                 tones: panel.theme

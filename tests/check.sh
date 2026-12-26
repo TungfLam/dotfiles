@@ -97,6 +97,7 @@ lua tests/gestures.lua
 python3 tests/cursors.py
 python3 tests/session.py
 python3 tests/ui.py
+python3 tests/v8.py
 cat > "$tmp/bin/hyprlock" <<'STUB'
 #!/bin/bash
 echo "$HYBRID_CLOCK" > "$HOME/clock-path"
@@ -129,12 +130,23 @@ esac
 STUB
 printf '#!/bin/bash\necho called >> "$HOME/slurp"\necho "10,20 60x80"\n' > "$tmp/bin/slurp"
 chmod +x "$tmp/bin/slurp"
+cat > "$tmp/bin/hyprctl" <<'STUB'
+#!/bin/bash
+if [[ $2 == monitors ]]; then
+  echo '[{"name":"test","width":120,"height":100,"x":0,"y":0,"scale":1,"activeWorkspace":{"id":1}}]'
+else echo '[]'; fi
+STUB
+python3 -c 'from PIL import Image;import os;Image.new("RGB",(120,100),"pink").save(os.environ["HOME"]+"/frame.png")'
+printf '#!/bin/bash\ncp "$HOME/frame.png" "${!#}"\n' > "$tmp/bin/grim"
+chmod +x "$tmp/bin/hyprctl"
 for state in ready cancelled; do TEST_STATE=$state scripts/desk capture; done
 [[ ! -f $HOME/slurp ]]
 TEST_STATE=opening scripts/desk capture
 grep -qx called "$HOME/slurp"
 TEST_STATE=failed scripts/desk capture
 grep -qx called "$HOME/slurp"
+python3 -c 'from PIL import Image;import os;assert Image.open(os.environ["HOME"]+"/copied").size==(60,80)'
+rm "$tmp/bin/hyprctl"
 printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/wl-copy"
 scripts/desk shot '0,0 10x10'
 grep -q 'clipboard 1' "$tmp/hybrid-capture.last"

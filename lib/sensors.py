@@ -88,6 +88,8 @@ def narrow_bar():
 def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None,disk=None,compact=False):
     values=[]
     tips=[]
+    def field(value):
+        return value.rjust(4,"\u2007")
     def add(text,name):
         if compact:
             text=text.replace("  "," ").replace(" | ","|")
@@ -101,10 +103,10 @@ def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None,disk=None,com
             if result:
                 heat=result
                 break
-    add(f"  {cpu} | {heat}","blue")
+    add(f"  {field(cpu)} | {field(heat)}","blue")
     used, lines = disk or storage()
-    add(f"  {used}","pink")
-    add(f"  {ram}","accent")
+    add(f"  {field(used)}","pink")
+    add(f"  {field(ram)}","accent")
     tips.extend([f"CPU  {cpu} · {heat}", f"RAM  {ram}"])
     tips.extend(lines)
     cards = sorted({(card/"device").resolve() for card in (root/"drm").glob("card*")
@@ -113,6 +115,7 @@ def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None,disk=None,com
         label=gpu_kind(device)
         if read(device/"power/runtime_status") in {"suspending","suspended","resuming"}:
             tips.append(f"{label}  {device.name} · asleep")
+            add(f"{label} {field('—')} | {field('—')}", "gold" if label=="dGPU" else "green")
             continue
         busy=read(device/"gpu_busy_percent")
         usage=f"{busy}%" if busy.isdigit() else "—"
@@ -122,7 +125,7 @@ def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None,disk=None,com
             if value:
                 heat=value
                 break
-        add(f"{label} {usage} | {heat}", "gold" if label=="dGPU" else "green")
+        add(f"{label} {field(usage)} | {field(heat)}", "gold" if label=="dGPU" else "green")
         tips.append(f"{label}  {device.name} · {usage} · {heat}")
     if any("—" in line for line in tips):
         tips.append("—  Driver reading unavailable")

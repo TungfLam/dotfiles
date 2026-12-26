@@ -92,7 +92,7 @@ PopupFrame {
             tones: gallery.theme
             tint: tones.accent
             label: "+  Import"
-            enabled: !worker.running || !cell.modelData.add
+            enabled: !worker.running
             onChosen: picker.open()
         }
         Row {

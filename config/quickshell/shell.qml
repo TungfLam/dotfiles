@@ -9,6 +9,7 @@ import "clipboard"
 import "capture"
 import "wallpaper"
 import "services"
+import "services/Links.js" as Links
 
 ShellRoot {
     id: shell
@@ -71,20 +72,24 @@ ShellRoot {
     }
     IpcHandler {
         target: "hybrid"
+        function connection(kind: string): string {
+            const width = Math.min(...Array.from(Quickshell.screens,s=>s.width))
+            return Links.format(kind,systemState,width)
+        }
         function power(mode: string): void {
             shell.closeOthers(powerMenu)
             powerMenu.open(mode === "shutdown")
         }
-        function capture(id: string): string {
+        function capture(id: string, snapshot: string): string {
             if (Number(id) <= Date.now()) return "expired"
             shell.closeOthers(selector)
-            return selector.open(id)
+            return selector.open(id, JSON.parse(snapshot))
         }
         function captureState(id: string): string {
             return id === selector.token || id === "current" ? selector.state : "idle"
         }
         function cancelCapture(id: string): void {
-            if (selector.token === id) selector.cancel()
+            if (selector.token === id) selector.cancel(true)
         }
         function clipboard(): void { shell.showClipboard() }
         function wallpaper(): void { shell.closeOthers(gallery); gallery.toggle() }

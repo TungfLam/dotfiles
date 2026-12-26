@@ -61,8 +61,15 @@ PopupFrame {
                 height: 76
                 radius: 9
                 border.color: menu.selected === index ? tint : "transparent"
-                color: confirm ? tint : hit.containsMouse || menu.selected === index ? Qt.alpha(tint,.16) : menu.theme.surface
-                Behavior on color { ColorAnimation { duration: 130 } }
+                color: menu.theme.surface
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 8
+                    color: tile.tint
+                    opacity: tile.confirm ? 1 : hit.containsMouse ? .21 : menu.selected === tile.index ? .13 : 0
+                    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.InOutQuad } }
+                }
                 UiText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 10

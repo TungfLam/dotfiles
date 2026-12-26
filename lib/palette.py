@@ -1,5 +1,7 @@
 """One palette for GTK CSS, Quickshell and existing theme consumers."""
 import json
+import time
+import os
 import sys
 from pathlib import Path
 
@@ -71,6 +73,7 @@ def palette(mode, base, ink, accent, mean=None):
                           ('#f9b1c5','#8eb5cd','#f0cf7a','#a6e3a1','#f38ba8') if dark else
                           ('#a53664','#20558a','#875200','#22653a','#af2444')):
         colors[name] = readable(blend(tone,mean,.35) if mean else tone if static else blend(tone,accent,.17))
+    colors["ivory"]=blend("#faf8f1",mean,.085) if mean else "#faf8f1"
     return colors
 
 
@@ -112,7 +115,22 @@ if __name__ == '__main__':
         temp = Path(name+'.tmp')
         temp.write_text(content)
         temp.replace(name)
-    save('colors.toml', terminal(colors))
+    try:
+        previous=json.loads(Path("theme.json").read_text())
+    except (OSError,ValueError):
+        previous={}
     save('theme.json', json.dumps(colors))
     save('colors.css', ''.join(f'@define-color {k} {v};\n' for k,v in colors.items()))
     save('current', '{base} {ink} {accent}\n'.format(**colors))
+
+    # Only the terminal import changes per frame. GTK and QML receive one target.
+    if (os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and previous and previous!=colors
+            and (luminance(previous["base"])>.4)==(luminance(colors["base"])>.4)):
+        start=time.monotonic()
+        for step in range(1,17):
+            t=step/16
+            time.sleep(max(0,start+.8*t-time.monotonic()))
+            frame={k:blend(previous.get(k,v),v,t*t*(3-2*t)) for k,v in colors.items()}
+            save("colors.toml",terminal(frame))
+    else:
+        save("colors.toml",terminal(colors))

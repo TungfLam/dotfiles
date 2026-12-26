@@ -124,7 +124,7 @@ with TemporaryDirectory() as folder:
         (device/"device").write_text(chip)
     result=sample(root,"18%","32%")
     assert result["text"].index("dGPU")<result["text"].index("iGPU")
-    assert all(i in result["text"] for i in ("18% | 51°","32%","iGPU — | 45°","dGPU 41% | 64°"))
+    assert all(i in result["text"].replace("\u2007","") for i in ("18% | 51°","32%","iGPU — | 45°","dGPU 41% | 64°"))
     assert "41%" in result["tooltip"]
     (gpu/"power").mkdir()
     (gpu/"power/runtime_status").write_text("suspended")

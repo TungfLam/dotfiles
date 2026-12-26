@@ -9,6 +9,8 @@ PanelWindow {
     signal clipboardRequested()
     property int cardWidth: 400
     property int cardHeight: 540
+    property bool instantOpen: false
+    property bool leaving: false
     property bool centered: false
     property alias body: frame
     property string desk: Quickshell.env("HOME") + "/.local/bin/desk"
@@ -19,6 +21,7 @@ PanelWindow {
     property string expanded: ""
     visible: mapped
     function dismiss() {
+        leaving = true;
         expanded = "";
         shown = false;
         exitTimer.start();
@@ -31,6 +34,7 @@ PanelWindow {
             dismiss();
             return;
         }
+        leaving = false;
         exitTimer.stop();
         mapped = true;
         shown = true;
@@ -93,11 +97,13 @@ PanelWindow {
         y: (root.centered ? (root.height - height) / 2 : 54) + (root.shown ? 0 : -10)
         opacity: root.shown ? 1 : 0
         Behavior on opacity {
+            enabled: !root.instantOpen || root.leaving
             NumberAnimation {
                 duration: 145
             }
         }
         Behavior on y {
+            enabled: !root.instantOpen || root.leaving
             NumberAnimation {
                 duration: 155
                 easing.type: Easing.OutCubic

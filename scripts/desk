@@ -25,7 +25,13 @@ capture_result() {
 capture_ipc() {
   timeout .25s qs ipc -p "$shell" call hybrid "$@" 2>/dev/null
 }
+frames_dir() {
+  [[ $1 =~ ^hybrid-frame\.[[:alnum:]]{10}$ ]] || return 1
+  frames="$XDG_RUNTIME_DIR/$1"
+  [[ -d $frames && -O $frames && ! -L $frames ]]
+}
 case ${1:-} in
+discard) frames_dir "$2" && rm -rf -- "$frames" ;;
 shell) launch_shell; wait ;;
 overview|control|wallpaper|clipboard)
   if qs ipc -p "$shell" call hybrid "$1" 2>/dev/null; then exit; fi
@@ -79,6 +85,10 @@ open)
 launcher) exec rofi -show drun ;;
 notifications) exec swaync-client -t ;;
 clip) shift; exec timeout 10s python3 "$here/../lib/clipboard.py" "$@" ;;
+connection)
+  if ! timeout .6 qs ipc -p "$shell" call hybrid connection "$2" 2>/dev/null; then
+    if [[ $2 == wifi ]]; then echo '{"text":"󰤭"}'; else echo '{"text":""}'; fi
+  fi ;;
 sensors) exec python3 "$here/../lib/sensors.py" ;;
 palette) cat "$cache/theme.json" ;;
 lock)
@@ -163,13 +173,20 @@ capture)
   if recording; then kill -INT "$pid"; exit; fi
   exec 7>"$capture_log.lock"
   flock -n 7 || exit 0
+  find "$XDG_RUNTIME_DIR" -maxdepth 1 -type d -user "$UID" -name 'hybrid-frame.??????????' -mmin +60 -exec rm -rf -- {} + 2>/dev/null || :
+  frames=$(mktemp -d "$XDG_RUNTIME_DIR/hybrid-frame.XXXXXXXXXX")
+  trap 'rm -rf -- "$frames"' EXIT
+  snapshot=""
+  if command -v hyprctl >/dev/null; then
+    snapshot=$(python3 "$here/../lib/freeze.py" freeze "$frames" 2>/dev/null || :)
+  fi
   token=$(( $(date +%s%3N) + 1200 ))
   started=no
   state=idle
   capture_result request 0
-  while (( $(date +%s%3N) < token )); do
+  while [[ -n $snapshot ]] && (( $(date +%s%3N) < token )); do
     if [[ $state == idle ]]; then
-      state=$(capture_ipc capture "$token" || :)
+      state=$(capture_ipc capture "$token" "$snapshot" || :)
       if [[ -z $state && $started == no ]]; then
         (exec 7>&-; launch_shell)
         started=yes
@@ -178,7 +195,8 @@ capture)
       state=$(capture_ipc captureState "$token" || :)
     fi
     case $state in
-      ready|busy|cancelled) capture_result "$state" 0; exit 0 ;;
+      ready|saving) if [[ -n $snapshot ]]; then trap - EXIT; fi; capture_result ready 0; exit 0 ;;
+      busy|cancelled) capture_result "$state" 0; exit 0 ;;
       expired|failed) break ;;
       "") state=idle ;;
     esac
@@ -188,14 +206,24 @@ capture)
   capture_result slurp 1
   if ! geometry=$(slurp); then capture_result cancelled 0; exit 0; fi
   exec 7>&-
-  exec "$here/desk" shot "$geometry" ;;
-shot|record)
+  if [[ -n $snapshot ]]; then
+    "$here/desk" frozen "$geometry" "${frames##*/}"
+  else
+    capture_result live-fallback 1
+    "$here/desk" shot "$geometry"
+  fi ;;
+shot|frozen|record)
   geometry=${2:-}
   if [[ -z $geometry ]]; then geometry=$(slurp); fi
   [[ $geometry =~ ^-?[0-9]+,-?[0-9]+\ [1-9][0-9]*x[1-9][0-9]*$ ]] || exit 2
-  sleep 0.2
+  if [[ $1 == frozen ]]; then
+    frames_dir "$3" || exit 2
+    trap 'rm -rf -- "$frames"' EXIT
+  else
+    sleep 0.2
+  fi
   stamp=$(date +%F_%H-%M-%S_%N)
-  if [[ $1 == shot ]]; then
+  if [[ $1 != record ]]; then
     file="$HOME/Pictures/Screenshots/$stamp.png"
     if ! mkdir -p "$(dirname "$file")" || [[ ! -w ${file%/*} ]]; then
       capture_result storage 1
@@ -203,10 +231,12 @@ shot|record)
       exit 1
     fi
     tmp=$(mktemp "$file.XXXXXX")
-    trap 'rm -f "$tmp"' EXIT
+    trap 'rm -f "$tmp"; if [[ $1 == frozen ]]; then rm -rf -- "$frames"; fi' EXIT
     saved=no
     for attempt in 1 2; do
-      if timeout 5 grim -g "$geometry" "$tmp" &&
+      if { if [[ $1 == frozen ]]; then
+             python3 "$here/../lib/freeze.py" crop "$frames" "$geometry" "$tmp"
+           else timeout 5 grim -g "$geometry" "$tmp"; fi; } &&
          python3 -c 'from PIL import Image; import sys; Image.open(sys.argv[1], formats=["PNG"]).verify()' "$tmp" 2>/dev/null; then
         mv "$tmp" "$file"
         saved=yes
@@ -229,6 +259,8 @@ shot|record)
     flock -n 9 || exit 1
     file="$HOME/Videos/Recordings/$stamp.mp4"
     mkdir -p "$(dirname "$file")"
+    [[ $geometry =~ ^(.+)\ ([0-9]+)x([0-9]+)$ ]]
+    geometry="${BASH_REMATCH[1]} $((BASH_REMATCH[2]/2*2))x$((BASH_REMATCH[3]/2*2))"
     wf-recorder -g "$geometry" -f "$file" &
     pid=$!
     trap 'rm -f "$run"' EXIT
@@ -236,12 +268,12 @@ shot|record)
     wait "$pid"
   fi
   title="Screenshot saved"
-  [[ $1 == shot ]] || title="Recording saved"
+  [[ $1 != record ]] || title="Recording saved"
   # Keep the notification action alive without holding the recorder lock.
   (
     exec 9>&- 7>&-
     options=(-a Capture -A default="Show in Files")
-    if [[ $1 == shot ]]; then options+=(-i "$file"); else options+=(-i video-x-generic); fi
+    if [[ $1 != record ]]; then options+=(-i "$file"); else options+=(-i video-x-generic); fi
     if [[ $(notify-send "${options[@]}" "$title" "$(basename "$file")") == default ]]; then
       if [[ -f $file ]]; then
         uri=$(python3 -c 'import sys,pathlib;print(pathlib.Path(sys.argv[1]).as_uri())' "$file")

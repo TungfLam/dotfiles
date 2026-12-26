@@ -4,3 +4,4 @@ window#osd box { padding: 10px 14px; }
 window#osd image { color: @accent; margin-right: 10px; }
 window#osd trough { background: @hover; border-radius: 4px; min-height: 7px; }
 window#osd progress { background: @accent; border-radius: 4px; min-height: 7px; }
+* { transition: background-color 800ms ease, color 800ms ease, border-color 800ms ease; }

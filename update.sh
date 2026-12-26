@@ -6,6 +6,7 @@ git pull --ff-only
 ./tests/check.sh
 ./install.sh --apply
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  pkill -USR2 -u "$UID" -x waybar || :
   swaync-client -R || :
   swaync-client -rs || :
 fi

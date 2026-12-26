@@ -48,7 +48,7 @@ Rectangle {
         y: 32
         width: body.width - 42
         text: tile.detail
-        color: tile.tones.muted
+        color: tile.tones.ink
         font.pixelSize: 12
     }
     MouseArea {

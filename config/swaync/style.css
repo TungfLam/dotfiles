@@ -22,3 +22,4 @@ button:hover, switch:checked { background: @accent; color: @base; }
 switch slider { background: @ink; min-width: 16px; min-height: 16px; border-radius: 6px; }
 switch:checked slider { background: @base; }
 .close-button { margin: 6px; padding: 3px; }
+* { transition: background-color 800ms ease, color 800ms ease, border-color 800ms ease; }
