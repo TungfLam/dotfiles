@@ -106,15 +106,15 @@ Item {
         }
         onReleased: { root.fixed=root.valid; operation="" }
     }
-    Repeater {
-        model: [[0,0,width,box.y],[0,box.y,box.x,box.height],[box.x+box.width,box.y,width-box.x-box.width,box.height],
-                [0,box.y+box.height,width,height-box.y-box.height]]
-        Rectangle {
-            required property var modelData
-            x:modelData[0]; y:modelData[1]; width:modelData[2]; height:modelData[3]
-            color:"#80000000"
-        }
+    // Four non-overlapping strips in the output's local coordinates.
+    component Shade: Rectangle { color: "#80000000" }
+    Shade { width: root.width; height: root.box.y }
+    Shade { y: root.box.y; width: root.box.x; height: root.box.height }
+    Shade {
+        x: root.box.x + root.box.width; y: root.box.y
+        width: root.width - x; height: root.box.height
     }
+    Shade { y: root.box.y + root.box.height; width: root.width; height: root.height - y }
     Rectangle {
         id: borderBox
         visible: root.valid
@@ -136,12 +136,6 @@ Item {
             UiText { id:label; anchors.centerIn:parent; color:root.theme.ink; text:root.box.width+" × "+root.box.height }
         }
     }
-    UiButton {
-        x:parent.width-width-18; y:18
-        visible:!area.pressed
-        tones:root.theme; glyph:""
-        onChosen:session.cancel()
-    }
     Rectangle {
         visible:!area.pressed
         anchors.horizontalCenter:parent.horizontalCenter
@@ -154,27 +148,36 @@ Item {
             anchors.centerIn:parent
             spacing:7
             Repeater {
-                model:[["󰩭","Area · 1"],["","Window · 2"],["","Screen · 3"],["","Capture · Enter"],["","Record · R"]]
-                Rectangle {
+                model:[["󰩭","Area · 1"],["","Window · 2"],["","Screen · 3"],["","Capture · Enter"],["","Record · R"],["","Cancel · Esc"]]
+                Row {
+                    id: action
                     required property int index
                     required property var modelData
-                    width:44; height:44; radius:7
-                    readonly property bool chosen:index===session.mode
-                    enabled:index<3 || (root.mine && root.valid && root.fixed)
-                    opacity:enabled?1:.42
-                    color:chosen?root.theme.accent:button.containsMouse?root.theme.hover:root.theme.surface
-                    ToolTip.visible:button.containsMouse
-                    ToolTip.delay:450
-                    ToolTip.text:modelData[1]
-                    UiText {
-                        anchors.centerIn:parent; icon:true; font.pixelSize:21
-                        color:parent.chosen?root.theme.base:parent.index===4?root.theme.red:root.theme.ink
-                        text:parent.modelData[0]
+                    spacing: 7
+                    Rectangle {
+                        visible: action.index===3 || action.index===5
+                        anchors.verticalCenter:parent.verticalCenter
+                        width:1; height:24; color:root.theme.line
                     }
-                    MouseArea {
-                        id:button
-                        anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor
-                        onClicked:parent.index<3?root.mode(parent.index):root.finish(parent.index===4)
+                    Rectangle {
+                        width:44; height:44; radius:7
+                        readonly property bool chosen:action.index===session.mode
+                        enabled:action.index<3 || action.index===5 || (root.mine && root.valid && root.fixed)
+                        opacity:enabled?1:.42
+                        color:chosen?root.theme.accent:button.containsMouse?root.theme.hover:root.theme.surface
+                        ToolTip.visible:button.containsMouse
+                        ToolTip.delay:450
+                        ToolTip.text:action.modelData[1]
+                        UiText {
+                            anchors.centerIn:parent; icon:true; font.pixelSize:21
+                            color:parent.chosen?root.theme.base:action.index===4 || (action.index===5 && button.containsMouse)?root.theme.red:root.theme.ink
+                            text:action.modelData[0]
+                        }
+                        MouseArea {
+                            id:button
+                            anchors.fill:parent; hoverEnabled:true; cursorShape:Qt.PointingHandCursor
+                            onClicked:action.index===5?session.cancel():action.index<3?root.mode(action.index):root.finish(action.index===4)
+                        }
                     }
                 }
             }

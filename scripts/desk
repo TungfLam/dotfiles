@@ -44,7 +44,7 @@ overview|control|wallpaper|clipboard)
   notify-send "Desktop unavailable" "Could not open $1"
   exit 1 ;;
 hide|move-to|nudge|drop|switch-data|cycle|tile|float|workspace|left|right|focus|overview-data|watch) exec python3 "$here/../lib/windows.py" "$@" ;;
-clock) exec python3 "$here/../lib/clock.py" ;;
+clock) exec date +%-H:%M ;;
 power|shutdown)
   if timeout .6 qs ipc -p "$shell" call hybrid power "$1" 2>/dev/null; then exit; fi
   choice="Power off"
@@ -92,26 +92,11 @@ connection)
 sensors) exec python3 "$here/../lib/sensors.py" ;;
 palette) cat "$cache/theme.json" ;;
 lock)
-  # Lock immediately even if the optional clock helper cannot start.
-  if ! clock_dir=$(mktemp -d "${XDG_RUNTIME_DIR:-$cache}/hybrid-clock.XXXXXXXX"); then
-    exec hyprlock
-  fi
-  export HYBRID_CLOCK="$clock_dir/frame.png"
-  python3 "$here/../lib/clock.py" "$HYBRID_CLOCK" &
-  helper=$!
-  for i in {1..20}; do
-    if [[ -s $HYBRID_CLOCK ]] || ! kill -0 "$helper" 2>/dev/null; then break; fi
-    sleep .01
-  done
-  cleanup_clock() {
-    kill "$helper" 2>/dev/null || :
-    wait "$helper" || :
-    rm -f "$clock_dir/lock.conf" "$HYBRID_CLOCK" "$clock_dir/frame.tmp"
-    rmdir "$clock_dir" || :
-  }
-  trap cleanup_clock EXIT
-  if python3 "$here/../lib/lockscreen.py" "$clock_dir/lock.conf" && [[ -s $clock_dir/lock.conf ]]; then
-    hyprlock -c "$clock_dir/lock.conf" || hyprlock
+  # A missing monitor or avatar must never prevent locking.
+  conf=$(mktemp "${XDG_RUNTIME_DIR:-$cache}/hybrid-lock.XXXXXXXX") || exec hyprlock
+  trap 'rm -f "$conf"' EXIT
+  if python3 "$here/../lib/lockscreen.py" "$conf" && [[ -s $conf ]]; then
+    hyprlock -c "$conf" || hyprlock
   else
     hyprlock
   fi ;;

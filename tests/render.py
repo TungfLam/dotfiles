@@ -15,29 +15,28 @@ with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp)
     fixtures = json.loads(subprocess.check_output(["scripts/desk","walls","list"],env=dict(os.environ,HOME=temp)))
     shutil.copy("tests/LockPreview.qml",folder)
-    from types import SimpleNamespace
-    import runpy
-    # Sample 23:58:08 in the same 80x24 PTY cell grid as tty-clock.
-    faces = {"2":"71747","3":"71717","5":"74717","8":"75757","0":"75557"}
-    rows=[]
-    for y in range(5):
-        line=" ".join("".join(("██" if int(faces[ch][y]) & bit else "  ") for bit in (4,2,1))
-                      if ch!=":" else (" ██ " if y in (1,3) else "    ") for ch in "23:58:08")
-        rows.append([SimpleNamespace(bg="magenta" if ch=="█" else "default") for ch in line.ljust(80)])
-    screen=SimpleNamespace(buffer=rows+[[SimpleNamespace(bg="default")]*80]*19)
-    cfg=Path("config/hypr/hyprlock.conf").read_text()
+    from PIL import Image
     sys.path.insert(0,"lib")
+    from lockscreen import veil
     from palette import average, palette
     image=next(Path("assets/wallpapers").glob("gargantua*")).resolve()
     accent=palette("dark","#171821","#ffffff","#cba6f7",average(image))["accent"]
-    clock=runpy.run_path("lib/clock.py")
-    clock["paint"](clock["digits"](screen),folder/"clock.png",accent)
-    lock=dict(imagePath=image.as_uri(),clockPath=(folder/"clock.png").as_uri(),accent=accent)
+    veil(image).save(folder/"veil.jpg")
+    Image.new("RGB",(64,64),"#808080").save(folder/"flat.png")
+    offsets=[int(v) for v in re.findall(r"position = 0, (-?\d+)",Path("config/hypr/hyprlock.conf").read_text())]
+    lock=dict(imagePath=(folder/"veil.jpg").as_uri(),offsets=offsets)
     greeter=Path("sddm/Main.qml").read_text().replace("file:///var/lib/hybrid-sddm/background.jpg",lock["imagePath"])
     greeter=greeter.replace('config.stringValue("Accent")',json.dumps(accent[1:])).replace("target:sddm","target:null;ignoreUnknownSignals:true")
     greeter=greeter.replace('config.stringValue("Mean")',json.dumps(average(image)[1:]))
     for model,label in [("userModel","core"),("sessionModel","Hyprland")]:
         greeter=greeter.replace(model+".lastIndex","0").replace("model:"+model,'model:[{name:"'+label+'"}]')
+    greeter=greeter.replace('id: root', """id: root
+    function checkMenu(){
+        if (account!=="core" || sessions.currentIndex!==0) {Qt.exit(38);return}
+        options.clicked()
+        if (!settings.visible) {Qt.exit(39);return}
+        settings.close()
+    }""")
     (folder/"Sddm.qml").write_text(greeter.replace("sddm.canReboot","true").replace("sddm.canPowerOff","true"))
     shutil.copy("config/quickshell/drag/Layout.js",folder)
     shutil.copy("config/quickshell/services/Links.js",folder)
@@ -82,9 +81,13 @@ Window {
     Component.onCompleted:{
         const data={wifi:true,bt:true,ssid:{name:"A&B<123456"},connectedNames:["Old","Headphones"]}
         const wifi=JSON.parse(Links.format("wifi",data,1920))
-        if (!wifi.text.endsWith("A&amp;B&lt;123...") || !wifi.tooltip.endsWith("456")) Qt.exit(31)
-        if (!JSON.parse(Links.format("bt",data,1920)).text.endsWith("Headpho...")) Qt.exit(32)
+        if (!wifi.text.endsWith("A&amp;B&lt;123..") || !wifi.tooltip.endsWith("456")) Qt.exit(31)
+        if (!JSON.parse(Links.format("bt",data,1920)).text.endsWith("Headpho..")) Qt.exit(32)
         if (JSON.parse(Links.format("bt",data,1366)).text.includes("Head")) Qt.exit(33)
+        data.connectedNames=[]
+        data.ssid.name="Nha 38 5G"
+        if (!JSON.parse(Links.format("wifi",data,1920)).text.endsWith("Nha 38..")) Qt.exit(36)
+        if (!JSON.parse(Links.format("bt",data,1920)).text.endsWith("</span>")) Qt.exit(37)
     }
     id:win
     property var args: Qt.application.arguments.slice(-3)
@@ -129,7 +132,7 @@ Window {
         }
         onLoaded:{
             if (args[0]==="Capture") {
-                const fixture={screens:[{x:0,y:0,image:LOCK_FIXTURE.imagePath}],windows:[[85,90,750,450]]}
+                const fixture={screens:[{x:0,y:0,image:win.width===1920?"flat.png":PHOTO}],windows:[[85,90,750,450]]}
                 for(let i=0;i<50;i++){
                     item.open(String(Date.now()+1200),fixture)
                     if(!item.active) {Qt.exit(35);return}
@@ -246,7 +249,9 @@ Window {
                 } else if (args[0]==="DragPreview" || args[0]==="Switcher") {
                     ld.item.cancel()
                     if (ld.item.active) Qt.exit(23)
-                } else if (args[0]!=="Capture" && args[0]!=="Sddm" && args[0]!=="Clipboard" && args[0]!=="LockPreview") {
+                } else if (args[0]==="Sddm") {
+                    ld.item.checkMenu()
+                } else if (args[0]!=="Capture" && args[0]!=="Clipboard" && args[0]!=="LockPreview") {
                     ld.item.toggle()
                     if (ld.item.shown) {Qt.exit(7);return}
                 }
@@ -254,7 +259,7 @@ Window {
             })
         }
     }
-}'''.replace('LOCK_FIXTURE',json.dumps(lock)).replace('WALL_FIXTURE',json.dumps(fixtures['items'])))
+}'''.replace('LOCK_FIXTURE',json.dumps(lock)).replace('PHOTO',json.dumps(image.as_uri())).replace('WALL_FIXTURE',json.dumps(fixtures['items'])))
     env=dict(os.environ,QT_FORCE_STDERR_LOGGING="1",QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
              QT_LOGGING_RULES="*.warning=true;*.critical=true")
     for width,height in [(1366,768),(1920,1080),(2560,1440)]:
@@ -263,6 +268,11 @@ Window {
                                   cwd=temp,timeout=5,capture_output=True,text=True)
             if proc.returncode or ".qml:" in proc.stderr:
                 sys.exit(f"{name} {width} ({proc.returncode}) {proc.stdout[:700]} {proc.stderr[:1500]}")
+            if width==1920 and name=="Capture":
+                with Image.open(folder/"Capture1920.png") as shot:
+                    assert shot.getpixel((400,250))[:3]==(128,)*3
+                    for point in [(40,250),(950,250),(400,40),(400,650)]:
+                        assert all(62<=n<=65 for n in shot.getpixel(point)[:3]), point
             if width==1366 and name!="Password":
                 shutil.copy(folder/f"{name}{width}.png",out/f"{name}.png")
             print(name,width,"OK")

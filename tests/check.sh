@@ -100,11 +100,12 @@ python3 tests/ui.py
 python3 tests/v8.py
 cat > "$tmp/bin/hyprlock" <<'STUB'
 #!/bin/bash
-echo "$HYBRID_CLOCK" > "$HOME/clock-path"
+[[ $1 == -c ]] && grep -q 'input-field {' "$2" || exit 1
+echo "$2" > "$HOME/lock-path"
 STUB
 chmod +x "$tmp/bin/hyprlock"
 scripts/desk lock
-[[ -s $HOME/clock-path && ! -d $(dirname "$(cat "$HOME/clock-path")") ]]
+[[ -s $HOME/lock-path && ! -e $(cat "$HOME/lock-path") ]]
 for app in alacritty firefox code thunar qs; do
   printf '#!/bin/bash\necho "${0##*/} $*" >> "$HOME/launches"\n' > "$tmp/bin/$app"
   chmod +x "$tmp/bin/$app"
@@ -156,7 +157,7 @@ grep -q 'grim 1' "$tmp/hybrid-capture.last"
 [[ $(find "$HOME/Pictures/Screenshots" -type f | wc -l) == 4 ]]
 [[ $(grep -c 'call hybrid control$' "$HOME/launches") == 2 ]]
 [[ -L $HOME/.config/quickshell/shell.qml && -L $HOME/.config/quickshell/overview/WindowPreview.qml ]]
-scripts/desk clock | grep -E "█|[0-9]{2}:[0-9]{2}:[0-9]{2}" >/dev/null
+scripts/desk clock | grep -E "^[0-9]{1,2}:[0-9]{2}$" >/dev/null
 grep -qx unrelated "$HOME/.zshrc"
 python3 tests/desktop.py
 echo OK

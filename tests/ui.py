@@ -124,7 +124,7 @@ with TemporaryDirectory() as folder:
         (device/"device").write_text(chip)
     result=sample(root,"18%","32%")
     assert result["text"].index("dGPU")<result["text"].index("iGPU")
-    assert all(i in result["text"].replace("\u2007","") for i in ("18% | 51°","32%","iGPU — | 45°","dGPU 41% | 64°"))
+    assert all(i in result["text"].replace("\u2007","") for i in ("18%|51°","32%","iGPU —|45°","dGPU 41%|64°"))
     assert "41%" in result["tooltip"]
     (gpu/"power").mkdir()
     (gpu/"power/runtime_status").write_text("suspended")
@@ -133,3 +133,8 @@ with TemporaryDirectory() as folder:
 result=sample(cpu="31%",ram="52%",disk=("61%",["/  61%","/home  8%"]))
 assert result["text"].index("31%") < result["text"].index("61%") < result["text"].index("52%")
 assert "/home  8%" in result["tooltip"]
+
+for compact in (True, False):
+    def width(n):
+        return len(sample(cpu=n, ram=n, disk=(n, []), compact=compact)["text"])
+    assert width("1%")==width("10%")==width("100%")

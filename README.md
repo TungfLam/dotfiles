@@ -1,12 +1,12 @@
 # Dotfiles Hyprland
 
-Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V8 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
+Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V9 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
 
-## Nâng cấp V8
+## Nâng cấp V9
 
-Từ V7, chạy `./update.sh` trong bản clone trên Arch sau khi mã mới đã lên Git. Nếu dùng bản nén, giải nén vào thư mục cố định và chạy `./tests/check.sh && ./install.sh --apply`. Không cần cài thêm gói hay cài lại SDDM.
+Từ V8, chạy `./update.sh` trong bản clone trên Arch sau khi mã mới đã lên Git. Nếu dùng bản nén, giải nén vào thư mục cố định và chạy `./tests/check.sh && ./install.sh --apply`. Nếu dùng theme Hybrid, chạy thêm `./install.sh --sddm` một lần để cập nhật giao diện đăng nhập.
 
-Waybar dùng bốn ô trắng ngà pha màu hình nền. Wi-Fi và Bluetooth hiển thị tối đa 7 ký tự đầu cùng ba dấu chấm nếu tên dài hơn. Theo chiều rộng logic nhỏ nhất, dưới 1680 px còn 5 ký tự, dưới 1520 còn 3 và dưới 1400 chỉ hiện icon. Rê chuột để xem tên đầy đủ. Các chỉ số phần cứng giữ chỗ kể cả khi GPU ngủ.
+Waybar dùng bốn ô trắng ngà pha màu hình nền. Wi-Fi và Bluetooth hiển thị tối đa 7 ký tự đầu cùng hai dấu chấm nếu tên dài hơn. Khi chưa kết nối thiết bị, Bluetooth chỉ hiện biểu tượng. Theo chiều rộng logic nhỏ nhất, dưới 1680 px còn 5 ký tự, dưới 1520 còn 3 và dưới 1400 chỉ hiện icon. Rê chuột để xem tên đầy đủ. Các chỉ số phần cứng giữ chỗ kể cả khi GPU ngủ.
 
 Alacritty chuyển màu qua 16 bước trong 800 ms khi đổi ảnh nền cùng chế độ sáng hoặc tối. Khi đổi giữa hai chế độ, terminal áp dụng cặp màu chữ và nền mới cùng lúc để giữ độ tương phản. SwayNC và SwayOSD dùng hiệu ứng CSS khi ứng dụng nạp lại bảng màu. Rofi nhận bảng màu ở lần mở sau.
 
@@ -35,7 +35,7 @@ Super + Shift + S lưu tạm ảnh từng màn hình trong thư mục riêng dư
 | 3 | Chọn toàn bộ màn hình, nhấn trên màn hình khác để chuyển |
 | Enter | Lưu PNG từ ảnh đã đóng băng và sao chép vào clipboard |
 | R | Đóng giao diện rồi quay trực tiếp trong khung đã chọn |
-| Esc hoặc × | Hủy |
+| Esc hoặc × bên cạnh nút quay | Hủy |
 
 Kéo cạnh hoặc góc để sửa kích thước, kéo bên trong để di chuyển. Nhấn lại Super + Shift + S khi đang quay để dừng. Tệp tạm được xóa khi kết thúc. Sau khi ứng dụng bị ngắt bất thường, lần chụp sau dọn thư mục tạm cũ hơn một giờ.
 
@@ -51,7 +51,9 @@ Chạy hai lệnh sau bằng tài khoản desktop sau khi áp dụng dotfiles. L
 sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/hybrid
 ```
 
-SDDM dùng chung ảnh Lock Screen và màu nhấn với Hyprlock. Ảnh này **hiện trước khi đăng nhập**, nên hãy chọn ảnh phù hợp với mọi người dùng máy. Một tài khoản quản lý bản sao JPEG và màu trong `/var/lib/hybrid-sddm`. Mỗi lần chọn Lock Screen hoặc Both, script thay hai tệp này mà không cần sudo. Các tệp QML hệ thống chỉ được cập nhật khi chạy lại lệnh cài theme.
+SDDM và Hyprlock dùng chung bản ảnh Lock Screen đã làm mờ và phủ màu tối. Nút ••• ở góc dưới bên phải màn hình đăng nhập mở menu tài khoản, phiên và nguồn. Nhấn Tab rồi Enter để mở, Esc để quay lại ô mật khẩu. Avatar lấy từ ảnh tài khoản mà từng dịch vụ đọc được, nếu thiếu sẽ dùng chữ cái đầu tên đăng nhập.
+
+Ảnh này **hiện trước khi đăng nhập**, nên hãy chọn ảnh phù hợp với mọi người dùng máy. Một tài khoản quản lý bản sao JPEG và màu trong `/var/lib/hybrid-sddm`. Mỗi lần chọn Lock Screen hoặc Both, script thay hai tệp này mà không cần sudo. Các tệp QML hệ thống chỉ được cập nhật khi chạy lại lệnh cài theme.
 
 Nếu xem thử gặp lỗi, chạy `./install.sh --remove-sddm` trước khi đăng xuất. Lệnh này gỡ cấu hình chọn theme, phục hồi tệp cũ nếu đã sao lưu và dừng đồng bộ. Nếu cần, vào TTY bằng Ctrl + Alt + F3 và chạy lệnh trong thư mục dotfiles. Không restart SDDM khi đang làm việc.
 
@@ -70,7 +72,7 @@ Nhấn nút hình ảnh bên trái CPU hoặc chọn Wallpaper trong Super + A. 
 - Nút Import hoặc dấu + sao chép JPG, PNG, WebP vào `~/Pictures/Wallpapers`. Giới hạn 64 megapixel mỗi ảnh. Bản trùng nội dung được dùng lại, tên trùng được thêm số. Ảnh gốc giữ nguyên.
 - Năm ảnh mặc định nằm trong `assets/wallpapers`. Ảnh hiện tại của V3 được ưu tiên cho desktop. Nếu chưa có lựa chọn thì dùng Gargantua. Thư mục `~/.local/share/hybrid/wallpapers` lưu hai liên kết độc lập. Ảnh khóa có hiệu lực từ lần khóa tiếp theo.
 - Lệnh `~/.local/bin/desk wallpaper` mở Quickshell qua IPC. Các lệnh `desk walls list`, `desk walls set desktop /đường/dẫn/ảnh.jpg` và `desk walls restore` hỗ trợ kiểm tra trực tiếp. Có thể thay desktop bằng lock hoặc both. Awww áp dụng ảnh desktop chung cho mọi màn hình. Waypaper vẫn dùng được với hook `desk theme`.
-- Khi bật Adaptive, Matugen tạo màu theo ảnh desktop cho Waybar và terminal. Chọn riêng Lock Screen giữ nguyên bảng màu. Nền Waybar có độ đục 86%, đồng hồ hiển thị HH:MM:SS và DD/MM/YYYY. Hyprlock và SDDM chỉ hiện giờ. Awww chuyển ảnh bằng sóng trong 1,8 giây, không chạy hiệu ứng khi đăng nhập.
+- Khi bật Adaptive, Matugen tạo màu theo ảnh desktop cho Waybar và terminal. Chọn riêng Lock Screen giữ nguyên bảng màu. Nền Waybar có độ đục 86%, đồng hồ hiển thị HH:MM:SS và DD/MM/YYYY. Hyprlock và SDDM hiện giờ 24h không có giây và ngày tháng tiếng Anh. Awww chuyển ảnh bằng sóng trong 1,8 giây, không chạy hiệu ứng khi đăng nhập.
 
 ### Terminal
 
@@ -202,14 +204,14 @@ Nếu chưa có đường dẫn lệnh pipx trong shell, dùng `~/.local/bin/ter
 
 Workspace mới mặc định xếp ô. Chế độ nổi cho phép di chuyển tự do bằng Super + kéo chuột trái. Kéo viền hoặc góc để đổi kích thước ở cả hai chế độ. Cửa sổ toàn màn hình được bỏ qua khi đổi chế độ. Trạng thái lưu theo phiên, không tạo thanh tiêu đề kiểu GNOME. Overview dùng ảnh xem trước nếu compositor hỗ trợ, tên ứng dụng và tiêu đề nếu không có ảnh. Super + Space không ghi đè phím riêng đã cấu hình bên trong Fcitx5.
 
-Hyprlock luôn hiện ô nhập mật khẩu trống. Khi khóa bằng Super + L, menu nguồn hoặc Hypridle, một tiến trình `tty-clock -sc -C 5` chạy suốt phiên khóa. Python và pyte đọc các chữ số vào thư mục tạm của phiên. Nếu thiếu các gói này hoặc gọi thẳng `hyprlock`, đồng hồ dùng HH:MM:SS. Lệnh `~/.local/bin/desk clock` in một khung để kiểm tra.
+Hyprlock luôn hiện ô mật khẩu trống. Đồng hồ dùng nhãn gốc của Hyprlock và tự điều chỉnh theo từng màn hình khi gọi qua `desk lock`. Lệnh `~/.local/bin/desk clock` in giờ hiện tại. Gói `tty-clock` vẫn dùng được độc lập trong terminal.
 
 ## Hybrid V3
 
 Cấu hình dùng Quickshell 0.3.2 với Networking, Bluetooth, UPower và PipeWire. Trên máy đã cài bản trước, sau khi mã mới có trên nhánh upstream, chạy trong thư mục dotfiles của máy Arch.
 
 ```bash
-sudo pacman -Syu --needed quickshell python-pillow python-pyte
+sudo pacman -Syu --needed quickshell python-pillow
 ./update.sh
 hyprctl configerrors
 ```

@@ -62,8 +62,15 @@ with tempfile.TemporaryDirectory() as folder:
     assert lockscreen.publish(lock,public)
     assert (public/"background.jpg").stat().st_size>0
     assert (public/"colors.ini").stat().st_mode & 0o777 == 0o640
-    assert lockscreen.layout(1366,768)==(135,202)
-    assert lockscreen.layout(1920,1080)==(195,280)
+    assert (public/"background.jpg").read_bytes()==(lockscreen.STATE/"veil.jpg").read_bytes()
+    body=Path("config/hypr/hyprlock.conf").read_text().split("# Reference layout")[1].split("\n",1)[1]
+    for width,height,scale in [(1366,768,1),(1920,1080,1),(2560,1440,1.5)]:
+        monitor=dict(width=width,height=height,scale=scale,name="eDP-1")
+        cfg=lockscreen.widgets(body,monitor,None)
+        assert cfg.count("monitor = eDP-1")==6
+        assert f"position = 0, {-round(316*height/768/scale)}" in cfg
+        assert "date +%-H:%M" in cfg and "placeholder_text =" in cfg
+        assert "image {" in lockscreen.widgets(body,monitor,lock)
     assert (lockscreen.STATE/"accent").read_text() in (public/"colors.ini").read_text()
     walls("restore")
     assert lock.resolve()==desktop.resolve() and rows[3]["path"] in (root/"actions").read_text()
