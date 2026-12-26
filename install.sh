@@ -6,22 +6,34 @@ case $mode in
   --sddm) exec scripts/sddm-theme install ;;
   --remove-sddm) exec scripts/sddm-theme remove ;;
   --packages)
-    mapfile -t packages < <(tr -s '[:space:]' '\n' < packages.txt)
-    exec sudo pacman -Syu --needed "${packages[@]}" ;;
-  --clock)
-    if command -v tty-clock >/dev/null; then exit 0; fi
-    helper=$(command -v yay || command -v paru || :)
-    [[ -n $helper ]] || { echo 'Install yay or paru for tty-clock' >&2; exit 1; }
-    exec "$helper" -S --needed tty-clock ;;
-  --extras)
-    helper=$(command -v yay || command -v paru || :)
-    if [[ -z $helper ]]; then echo 'Cần yay hoặc paru cho tty-clock' >&2; exit 1; fi
-    mapfile -t aur < packages-aur.txt
-    "$helper" -S --needed "${aur[@]}"
-    while read -r pkg; do pipx install "$pkg"; done < packages-pipx.txt
+    (( UID != 0 )) || { echo 'Chạy bằng tài khoản thường, script sẽ gọi sudo khi cần.' >&2; exit 1; }
+    # All three lists accept whitespace-separated names and trailing comments.
+    names() { awk '{sub(/#.*/, ""); for(i=1;i<=NF;i++) print $i}' "$1"; }
+    for file in packages.txt packages-aur.txt packages-pipx.txt; do
+      [[ -r $file ]] || { echo "Thiếu $file" >&2; exit 1; }
+    done
+    mapfile -t packages < <(names packages.txt)
+    mapfile -t aur < <(names packages-aur.txt)
+    mapfile -t python_apps < <(names packages-pipx.txt)
+    sudo pacman -Syu --needed "${packages[@]}"
+    if (( ${#aur[@]} )); then
+      helper=$(command -v yay || command -v paru || :)
+      if [[ -z $helper ]]; then
+        build=$(mktemp -d)
+        trap 'rm -rf -- "$build"' EXIT
+        git clone --depth 1 https://aur.archlinux.org/yay.git "$build/yay"
+        cat "$build/yay/PKGBUILD"
+        read -rp 'Build and install yay from this PKGBUILD? [y/N] ' answer
+        [[ $answer == [yY] ]] || exit 1
+        (cd "$build/yay" && makepkg -si)
+        helper=yay
+      fi
+      "$helper" -S --needed "${aur[@]}"
+    fi
+    for pkg in "${python_apps[@]}"; do pipx install "$pkg"; done
     exit ;;
   --dry-run|--apply) ;;
-  *) echo 'install.sh [--dry-run|--packages|--clock|--extras|--sddm|--remove-sddm|--apply]' >&2; exit 2 ;;
+  *) echo 'install.sh [--dry-run|--packages|--sddm|--remove-sddm|--apply]' >&2; exit 2 ;;
 esac
 required=(config/hypr/{hyprland.lua,keys.lua,hosts/default.lua})
 for file in "${required[@]}"; do

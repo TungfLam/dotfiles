@@ -9,15 +9,14 @@ Sau khi thay đổi đã có trên Git, chạy các lệnh sau từ bản clone 
 ```bash
 git pull --ff-only
 ./install.sh --packages
-./install.sh --clock
 ./tests/check.sh && ./install.sh --apply
 hyprctl configerrors
 ```
 
-Cài lại theme SDDM theo hướng dẫn dưới đây trước khi đăng xuất. Đăng nhập lại một lần để Waybar và Quickshell đọc cấu hình mới. Lệnh `--clock` chỉ cài tty-clock qua yay hoặc paru nếu thiếu.
+Cài lại theme SDDM theo hướng dẫn dưới đây trước khi đăng xuất. Đăng nhập lại một lần để Waybar và Quickshell đọc cấu hình mới.
 
 Nếu không hiện bảng chụp trong 1,2 giây, Slurp cho phép kéo vùng chụp trực tiếp. Esc hủy. Chạy `~/.local/bin/desk capture-status` để xem trạng thái IPC và bước gần nhất. Nếu thời gian không đổi khi nhấn phím, kiểm tra `hyprctl configerrors` và thử `~/.local/bin/desk capture` để phân biệt lỗi phím tắt với lỗi mở bảng.
- Nếu thiếu tty-clock, xem phần cài tiện ích bên dưới.
+
 
 ### Đăng nhập và khóa màn hình
 
@@ -132,12 +131,12 @@ Dùng tài khoản thường với thư mục cấu hình mặc định `~/.conf
 
 ```bash
 ./install.sh                 # Xem trước, không ghi file
-./install.sh --packages      # Cập nhật Arch và cài gói bằng pacman
+./install.sh --packages      # Cập nhật Arch và cài các gói pacman, AUR, pipx
 ./tests/check.sh
 ./install.sh --apply         # Liên kết cấu hình và tạo màu ban đầu
 ```
 
-Cài riêng VS Code Microsoft nếu chưa có. Waypaper chỉ là lựa chọn bổ sung. Với máy đã có yay, xem lại PKGBUILD khi chạy `yay -S --needed waypaper visual-studio-code-bin`. Script không tự chạy AUR helper. Kiểm tra lệnh `waypaper` và `code` trước khi dùng.
+Cài riêng VS Code Microsoft nếu chưa có. Waypaper chỉ là lựa chọn bổ sung. Với máy đã có yay, xem lại PKGBUILD khi chạy `yay -S --needed waypaper visual-studio-code-bin`. Kiểm tra lệnh `waypaper` và `code` trước khi dùng.
 
 Nếu chưa có dịch vụ mạng, Bluetooth hay quản lý điện năng khác, bật các dịch vụ tương ứng bằng `sudo systemctl enable --now NetworkManager bluetooth power-profiles-daemon`. Nếu chưa dùng trình đăng nhập khác, bật SDDM cho lần khởi động kế tiếp bằng `sudo systemctl enable sddm`. Các lệnh này không chạy tự động để tránh thay đổi dịch vụ hiện có. Chọn phiên Hyprland khi đăng nhập. Alacritty chạy Zsh riêng, không thay login shell.
 
@@ -163,7 +162,17 @@ Sau khi nhận mã mới, chạy `./tests/check.sh && ./install.sh --apply` rồ
 
 ## Cập nhật workspace và đồng hồ
 
-Chạy `./install.sh --packages` để thêm Pavucontrol, Btop, Cava, Nyancat, Python, pyte và pipx. Sau đó chạy `./install.sh --extras` với yay hoặc paru để cài tty-clock từ AUR và terminal-rain-lightning bằng pipx. Nếu chưa có đường dẫn lệnh pipx trong shell, dùng `~/.local/bin/terminal-rain`. Chạy `./tests/check.sh && ./install.sh --apply`, kiểm tra `hyprctl configerrors`, rồi đăng xuất và đăng nhập lại để bật trình theo dõi cửa sổ.
+Chạy `./install.sh --packages` bằng tài khoản thường. Script dùng yay hoặc paru có sẵn. Nếu thiếu cả hai, script tải mã đóng gói yay từ AUR, hiển thị PKGBUILD và hỏi trước khi chạy makepkg.
+
+Để thêm gói, ghi tên vào danh sách tương ứng rồi chạy lại cùng lệnh. Tách các tên bằng khoảng trắng hoặc xuống dòng. Dùng `#` để ghi chú.
+
+| Danh sách | Nguồn | Ví dụ |
+|---|---|---|
+| `packages.txt` | pacman | fastfetch |
+| `packages-aur.txt` | AUR | tty-clock |
+| `packages-pipx.txt` | pipx | terminal-rain-lightning |
+
+Nếu chưa có đường dẫn lệnh pipx trong shell, dùng `~/.local/bin/terminal-rain`. Chạy `./tests/check.sh && ./install.sh --apply`, kiểm tra `hyprctl configerrors`, rồi đăng xuất và đăng nhập lại để bật trình theo dõi cửa sổ.
 
 Workspace mới mặc định xếp ô. Chế độ nổi cho phép di chuyển tự do bằng Super + kéo chuột trái. Kéo viền hoặc góc để đổi kích thước ở cả hai chế độ. Cửa sổ toàn màn hình được bỏ qua khi đổi chế độ. Trạng thái lưu theo phiên, không tạo thanh tiêu đề kiểu GNOME. Overview dùng ảnh xem trước nếu compositor hỗ trợ, tên ứng dụng và tiêu đề nếu không có ảnh. Super + Space không ghi đè phím riêng đã cấu hình bên trong Fcitx5.
 
