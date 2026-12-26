@@ -1,19 +1,23 @@
 # Dotfiles Hyprland
 
-Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V5 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
+Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V6 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
 
-## Nâng cấp V5
+## Nâng cấp V6
 
 Sau khi thay đổi đã có trên Git, chạy các lệnh sau từ bản clone trên Arch. Nếu dùng bản nén, giải nén vào thư mục cố định và bỏ qua dòng git pull.
 
 ```bash
 git pull --ff-only
 ./install.sh --packages
+./install.sh --clock
 ./tests/check.sh && ./install.sh --apply
 hyprctl configerrors
 ```
 
-Đăng xuất rồi đăng nhập lại một lần để thay tiến trình Quickshell và cách phục hồi ảnh nền. Nếu thiếu tty-clock, xem phần cài tiện ích bên dưới.
+Cài lại theme SDDM theo hướng dẫn dưới đây trước khi đăng xuất. Đăng nhập lại một lần để Waybar và Quickshell đọc cấu hình mới. Lệnh `--clock` chỉ cài tty-clock qua yay hoặc paru nếu thiếu.
+
+Nếu không hiện bảng chụp trong 1,2 giây, Slurp cho phép kéo vùng chụp trực tiếp. Esc hủy. Chạy `~/.local/bin/desk capture-status` để xem trạng thái IPC và bước gần nhất. Nếu thời gian không đổi khi nhấn phím, kiểm tra `hyprctl configerrors` và thử `~/.local/bin/desk capture` để phân biệt lỗi phím tắt với lỗi mở bảng.
+ Nếu thiếu tty-clock, xem phần cài tiện ích bên dưới.
 
 ### Đăng nhập và khóa màn hình
 
@@ -28,11 +32,11 @@ SDDM dùng chung ảnh Lock Screen và màu nhấn với Hyprlock. Ảnh này **
 
 Nếu xem thử gặp lỗi, chạy `./install.sh --remove-sddm` trước khi đăng xuất. Lệnh này gỡ cấu hình chọn theme, phục hồi tệp cũ nếu đã sao lưu và dừng đồng bộ. Nếu cần, vào TTY bằng Ctrl + Alt + F3 và chạy lệnh trong thư mục dotfiles. Không restart SDDM khi đang làm việc.
 
-[Đăng nhập](previews/Sddm.png) · [Khóa màn hình](previews/LockPreview.png) · [Appearance](previews/Appearance.png)
+[Đăng nhập](previews/Sddm.png) · [Khóa màn hình](previews/LockPreview.png) · [Chọn vùng](previews/Capture.png)
 
 ### Điều khiển và thông báo
 
-- Super + A → mũi tên ở Appearance để chọn Dark, Light hoặc Auto from Wallpaper. Auto dùng độ sáng trung bình của ảnh desktop. Nút Colors chọn trộn màu pastel với ảnh hoặc dùng màu cố định.
+- Super + A → Dark Style để chuyển giữa nền tối và sáng dịu. Nút Colors chọn trộn màu pastel với ảnh hoặc dùng màu cố định.
 - Thông báo và bảng Super + N nằm dưới đồng hồ. Bấm thông báo chụp hoặc quay để chọn tệp trong trình quản lý tệp, dùng Thunar mở thư mục nếu hệ thống không hỗ trợ chọn tệp. Với thông báo khác, ứng dụng gửi quyết định hành động mặc định và liên kết.
 - Super + V dùng chung tiến trình Quickshell với các bảng khác. Nếu IPC gặp lỗi, thử `~/.local/bin/desk clipboard` trong terminal để xem thông báo.
 
@@ -43,7 +47,7 @@ Nhấn nút hình ảnh bên trái CPU hoặc chọn Wallpaper trong Super + A. 
 - Nút Import hoặc dấu + sao chép JPG, PNG, WebP vào `~/Pictures/Wallpapers`. Giới hạn 64 megapixel mỗi ảnh. Bản trùng nội dung được dùng lại, tên trùng được thêm số. Ảnh gốc giữ nguyên.
 - Năm ảnh mặc định nằm trong `assets/wallpapers`. Ảnh hiện tại của V3 được ưu tiên cho desktop. Nếu chưa có lựa chọn thì dùng Gargantua. Thư mục `~/.local/share/hybrid/wallpapers` lưu hai liên kết độc lập. Ảnh khóa có hiệu lực từ lần khóa tiếp theo.
 - Lệnh `~/.local/bin/desk wallpaper` mở Quickshell qua IPC. Các lệnh `desk walls list`, `desk walls set desktop /đường/dẫn/ảnh.jpg` và `desk walls restore` hỗ trợ kiểm tra trực tiếp. Có thể thay desktop bằng lock hoặc both. Awww áp dụng ảnh desktop chung cho mọi màn hình. Waypaper vẫn dùng được với hook `desk theme`.
-- Khi bật Adaptive, Matugen tạo màu theo ảnh desktop cho Waybar và terminal. Chọn riêng Lock Screen giữ nguyên bảng màu. Nền Waybar có độ đục 86%, đồng hồ hiển thị HH:MM:SS và DD/MM/YYYY. Hyprlock và SDDM chỉ hiện giờ. Awww chọn hiệu ứng khác lần trước khi đổi ảnh, không chạy hiệu ứng khi đăng nhập.
+- Khi bật Adaptive, Matugen tạo màu theo ảnh desktop cho Waybar và terminal. Chọn riêng Lock Screen giữ nguyên bảng màu. Nền Waybar có độ đục 86%, đồng hồ hiển thị HH:MM:SS và DD/MM/YYYY. Hyprlock và SDDM chỉ hiện giờ. Awww chuyển ảnh bằng sóng trong 1,8 giây, không chạy hiệu ứng khi đăng nhập.
 
 ### Terminal
 
@@ -191,7 +195,7 @@ Super + A mở hoặc đóng bảng đang chạy nền. Nút mũi tên cạnh â
 
 ### Clipboard
 
-Super + V mở lịch sử. Ctrl + 1/2/3 lọc tất cả, chữ và liên kết hoặc ảnh. Tìm theo bản xem trước. Nhấn vào dòng hoặc dùng ↑/↓ và Enter để sao chép. Esc đóng bảng. Ảnh thu nhỏ được tạo trong bộ nhớ cho các dòng hiển thị.
+Super + V mở lịch sử. Bấm thùng rác đỏ bên phải hàng bộ lọc hai lần trong 4 giây để xóa toàn bộ lịch sử thường, kể cả các mục bị lọc. Bản ghim được giữ nguyên. Ctrl + 1/2/3 lọc tất cả, chữ và liên kết hoặc ảnh. Tìm theo bản xem trước. Nhấn vào dòng hoặc dùng ↑/↓ và Enter để sao chép. Esc đóng bảng. Ảnh thu nhỏ được tạo trong bộ nhớ cho các dòng hiển thị.
 
 Nút ghim giữ nguyên dữ liệu, kể cả ảnh và văn bản nhiều dòng. Ghim mới nhất đứng đầu. Sao chép lại giữ nguyên thứ tự. Bỏ ghim xóa bản riêng, giữ bản trong Cliphist nếu còn. Thùng rác hoặc Shift + Delete xóa mục thường ngay. Với mục ghim, nhấn lần hai trong 4 giây để xóa cả ghim lẫn bản trùng trong lịch sử.
 

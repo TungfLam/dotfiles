@@ -8,6 +8,10 @@ Pane {
     width: 1366; height: 768; background: Rectangle { color: "black" }
     property string hex: config.stringValue("Accent")
     property color accent: /^[0-9a-fA-F]{6}$/.test(hex) ? "#"+hex : "#cba6f7"
+    property string meanHex: config.stringValue("Mean")
+    property color mean: /^[0-9a-fA-F]{6}$/.test(meanHex) ? "#"+meanHex : accent
+    property bool failed: error.length>0
+    Timer { id: recover; interval:1600; onTriggered:root.error="" }
     palette.button: "#171821"
     palette.base: "#171821"
     palette.window: "#171821"
@@ -21,7 +25,7 @@ Pane {
     property string error: ""
     property string timeText: Qt.formatTime(new Date(),"hh:mm:ss")
     readonly property var digits: ["75557","11111","71747","71717","55711","74717","74757","71111","75757","75717","02020"]
-    property real unit: Math.min((width-80)/26,(height/2-100)/11)
+    property real unit: Math.max(1,Math.floor(Math.min(width*.52/25.5,(height/2-100)/5)))
     Image {
         anchors.fill:parent;fillMode:Image.PreserveAspectCrop
         source:"file:///var/lib/hybrid-sddm/background.jpg"; opacity:0.45
@@ -38,14 +42,14 @@ Pane {
                 required property int index
                 property string mask:root.digits[root.timeText[index]===":"?10:Number(root.timeText[index])]
                 width:root.unit*(root.timeText[index]===":"?2:3)
-                height:root.unit*11
+                height:root.unit*5
                 Repeater {
                     model:15
                     Rectangle {
                         required property int index
                         x:Math.round((digit.width-3*root.unit)/2+index%3*root.unit)
                         y:Math.round(Math.floor(index/3)*height)
-                        width:Math.ceil(root.unit); height:Math.ceil(root.unit*2.2)
+                        width:Math.ceil(root.unit); height:Math.ceil(root.unit)
                         color:root.accent
                         visible:!!(Number(digit.mask[Math.floor(index/3)]) & (4>>(index%3)))
                     }
@@ -53,21 +57,47 @@ Pane {
             }
         }
     }
+    component Panel: Rectangle {
+        radius: 8
+        color: Qt.tint("#8710151e", Qt.alpha(root.mean,parent.hovered ? .34 : .17))
+        border.color: Qt.alpha(root.accent,parent.activeFocus ? .55 : .22)
+        Behavior on color { ColorAnimation { duration:140 } }
+    }
     component Action: Button {
-        height: 36
-        horizontalPadding: 16
-        background: Rectangle {
-            radius: 7
-            color: parent.hovered ? "#343543" : "#e6171821"
-            border.color: Qt.alpha(root.accent, parent.activeFocus ? 1 : .36)
+        id: button
+        width:42; height:42
+        background:Panel {}
+        ToolTip.visible:hovered
+        ToolTip.delay:400
+        ToolTip.text:text
+        contentItem:Canvas {
+            onPaint:{
+                const ctx=getContext("2d")
+                ctx.reset()
+                ctx.translate(width/2,height/2)
+                ctx.strokeStyle="#f3f3fa"
+                ctx.lineWidth=1.8
+                ctx.lineCap="round"
+                ctx.beginPath()
+                if (button.text==="Restart") {
+                    ctx.arc(0,0,8,-1.12,4.1)
+                    ctx.moveTo(-5,-10);ctx.lineTo(-5,-5);ctx.lineTo(0,-5)
+                } else {
+                    ctx.arc(0,0,8,-.85,Math.PI+.85)
+                    ctx.moveTo(0,-10);ctx.lineTo(0,-1)
+                }
+                ctx.stroke()
+            }
         }
     }
     component Picker: ComboBox {
-        height: 36
-        background: Rectangle {
-            radius: 7
-            color: "#e6171821"
-            border.color: Qt.alpha(root.accent, parent.activeFocus ? 1 : .36)
+        height:42
+        palette.buttonText:"#f2f2fc"
+        background:Panel {}
+        indicator: Text {
+            x:parent.width-24
+            anchors.verticalCenter: parent.verticalCenter
+            color:"#f2f2fc";text:"⌄";font.pixelSize:16
         }
     }
     function submit() {
@@ -82,17 +112,20 @@ Pane {
         function onLoginFailed() {
             root.busy=false
             root.error="Sign-in failed"
+            recover.restart()
             password.forceActiveFocus()
         }
     }
     TextField {
         id:password
         anchors.centerIn:parent
-        width:340;height:54;focus:true;enabled:!root.busy
+        width:340;height:52;focus:true;enabled:!root.busy
         horizontalAlignment:TextInput.AlignHCenter
         echoMode:TextInput.Password
         color:root.accent;font.pixelSize:22
-        background:Rectangle {color:"#ec171821";radius:10;border.width:2;border.color:root.accent}
+        background:Rectangle {color:"#6b171821";radius:8;border.width:1
+            border.color:root.failed?"#ed8890":Qt.alpha(root.accent,password.activeFocus?.42:.30)
+            Behavior on border.color { ColorAnimation { duration:160 } }}
         onAccepted:root.submit()
         Component.onCompleted:forceActiveFocus()
     }

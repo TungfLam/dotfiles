@@ -7,11 +7,14 @@ flock 8
 if [[ -n ${1:-} ]]; then printf '%s' "$1" > wallpaper; fi
 mode=dark
 [[ ! -f light ]] || mode=light
-if [[ -f appearance ]]; then mode=$(cat appearance); fi
+old_mode=$mode
+if [[ -f appearance ]]; then
+  case $(cat appearance) in dark|light) mode=$(cat appearance);; *) echo "$mode" > appearance;; esac
+fi
 read -r mode mean < <(python3 "$here/../lib/palette.py" mode "$mode")
 if [[ $mode == light ]]; then touch light; else rm -f light; fi
 base='#1e2029'  ink='#cdd6f4' accent='#cba6f7'
-if [[ $mode == light ]]; then base='#eff1f5' ink='#4c4f69' accent='#8839ef'; fi
+if [[ $mode == light ]]; then base='#dce1e9' ink='#363d50' accent='#7556a8'; fi
 rm -f palette
 if [[ ! -f static && -s wallpaper ]] && command -v matugen >/dev/null && matugen image "$(cat wallpaper)" -m "$mode" >&2 &&
    [[ -s palette ]] && grep -Eq '^#[[:xdigit:]]{6}( #[[:xdigit:]]{6}){2}$' palette; then
@@ -24,16 +27,20 @@ python3 "$here/../lib/palette.py" "$mode" "$base" "$ink" "$accent" "${extras[@]}
 read -r base ink accent < current
 printf '* { background: %s; foreground: %s; selected-normal-background: %s; selected-normal-foreground: %s; }\n' "$base" "$ink" "$accent" "$base" > colors.rasi
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" || :
-  if [[ $previous != "$base $ink $accent" ]]; then hyprctl reload >/dev/null || :; fi
-  pkill -USR2 -u "$UID" -x waybar || :
+  if [[ $previous != "$base $ink $accent" && $base$accent =~ ^#[[:xdigit:]]{6}#[[:xdigit:]]{6}$ ]]; then
+    hyprctl eval "hl.config({general={col={active_border='rgb(${accent:1})',inactive_border='rgb(${base:1})'}}})" >/dev/null || :
+  fi
 fi
 gtk=Adwaita
 prefer=0
 if [[ $mode == dark ]]; then gtk=Adwaita-dark; prefer=1; fi
 printf '[Settings]\ngtk-theme-name=%s\ngtk-application-prefer-dark-theme=%s\ngtk-font-name=Inter 10\n' "$gtk" "$prefer" > gtk.ini
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || :
-  gsettings set org.gnome.desktop.interface font-name "Inter 10" || :
+  if [[ $old_mode != "$mode" || ! -f applied-mode || $(cat applied-mode) != "$mode" ]]; then
+    gsettings set org.gnome.desktop.interface color-scheme "prefer-$mode" || :
+    gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || :
+    gsettings set org.gnome.desktop.interface font-name "Inter 10" || :
+    echo "$mode" > applied-mode
+  fi
   swaync-client -rs >/dev/null 2>&1 || :
 fi

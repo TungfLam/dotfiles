@@ -8,6 +8,11 @@ case $mode in
   --packages)
     mapfile -t packages < <(tr -s '[:space:]' '\n' < packages.txt)
     exec sudo pacman -Syu --needed "${packages[@]}" ;;
+  --clock)
+    if command -v tty-clock >/dev/null; then exit 0; fi
+    helper=$(command -v yay || command -v paru || :)
+    [[ -n $helper ]] || { echo 'Install yay or paru for tty-clock' >&2; exit 1; }
+    exec "$helper" -S --needed tty-clock ;;
   --extras)
     helper=$(command -v yay || command -v paru || :)
     if [[ -z $helper ]]; then echo 'Cần yay hoặc paru cho tty-clock' >&2; exit 1; fi
@@ -16,7 +21,7 @@ case $mode in
     while read -r pkg; do pipx install "$pkg"; done < packages-pipx.txt
     exit ;;
   --dry-run|--apply) ;;
-  *) echo 'install.sh [--dry-run|--packages|--extras|--sddm|--remove-sddm|--apply]' >&2; exit 2 ;;
+  *) echo 'install.sh [--dry-run|--packages|--clock|--extras|--sddm|--remove-sddm|--apply]' >&2; exit 2 ;;
 esac
 required=(config/hypr/{hyprland.lua,keys.lua,hosts/default.lua})
 for file in "${required[@]}"; do

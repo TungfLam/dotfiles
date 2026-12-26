@@ -3,7 +3,37 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
-ShellRoot {
+Scope {
+    id: controller
+    property string token: ""
+    property string state: "idle"
+    property bool active: state === "opening" || state === "ready"
+    property int mapped: 0
+    function open(id) {
+        if (active) return "busy"
+        if (Number(id) <= Date.now()) return "expired"
+        token = id
+        state = "opening"
+        tones.running = true
+        expiry.restart()
+        return "opening"
+    }
+    function cancel() {
+        expiry.stop()
+        state = "cancelled"
+    }
+    function mappedChangedBy(delta) {
+        mapped += delta
+        if (mapped > 0 && state === "opening") {
+            expiry.stop()
+            state = "ready"
+        }
+    }
+    Timer {
+        id: expiry
+        interval: Math.max(1,Number(controller.token)-Date.now())
+        onTriggered: if (controller.state === "opening") controller.state = "failed"
+    }
     ThemeReader { id: tones }
     Variants {
         model: Quickshell.screens
@@ -14,9 +44,16 @@ ShellRoot {
             required property var modelData
 
             screen: modelData
+            visible: controller.active
+            onBackingWindowVisibleChanged: controller.mappedChangedBy(backingWindowVisible ? 1 : -1)
+            onVisibleChanged: {
+                selection.origin = Qt.point(0,0)
+                selection.end = selection.origin
+                if (visible) selection.forceActiveFocus()
+            }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             color: "transparent"
 
             anchors {
@@ -34,7 +71,7 @@ ShellRoot {
 
                 anchors.fill: parent
                 focus: true
-                Keys.onEscapePressed: Qt.quit()
+                Keys.onEscapePressed: controller.cancel()
                 onPressed: (mouse) => {
                     origin = Qt.point(mouse.x, mouse.y);
                     end = origin;
@@ -118,15 +155,15 @@ ShellRoot {
                                 onClicked: {
                                     const action = parent.modelData[1];
                                     if (action === "exit") {
-                                        Qt.quit();
+                                        controller.cancel();
                                         return ;
                                     }
                                     if (!region.width || !region.height)
                                         return ;
 
                                     const geometry = (overlay.screen.x + region.x) + "," + (overlay.screen.y + region.y) + " " + region.width + "x" + region.height;
+                                    controller.cancel()
                                     Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/desk", action, geometry]);
-                                    Qt.quit();
                                 }
                             }
 

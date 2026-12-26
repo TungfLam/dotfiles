@@ -1,3 +1,4 @@
+import Quickshell
 import QtQuick
 import QtQuick.Controls
 import "../components"
@@ -9,13 +10,8 @@ Rectangle {
     property var system: panel.system
     property var theme: panel.theme
     property bool opened: section !== "" && panel.expanded === section
-    property bool compact: ["profile", "dark"].includes(section)
-    property var styles: ["dark", "light", "auto"].map((mode, i) => ({
-                name: ["Dark", "Light", "Auto from Wallpaper"][i],
-                object: mode,
-                active: mode === (panel.info.appearance || (panel.info.dark ? "dark" : "light"))
-            }))
-    property var choices: !opened ? [] : section === "dark" ? styles : section === "wifi" ? system.networks : section === "bt" ? system.paired : section === "profile" ? system.profiles : system.outputs
+    property bool compact: section === "profile"
+    property var choices: !opened ? [] : section === "wifi" ? system.networks : section === "bt" ? system.paired : section === "profile" ? system.profiles : system.outputs
     property bool prompt: opened && section === "wifi" && !!system.passwordNetwork
     property int contentSize: Math.min(4, Math.max(choices.length, 1)) * 38
     height: opened ? contentSize + (compact ? 16 : 56) + (prompt ? 46 : 0) : 0
@@ -40,9 +36,7 @@ Rectangle {
             panel.restoreFocus();
     }
     function choose(item) {
-        if (section === "dark")
-            panel.run(["appearance", item.object]);
-        else if (section === "wifi")
+        if (section === "wifi")
             system.selectNetwork(item.object);
         else if (section === "bt") {
             if (item.active)
@@ -119,6 +113,11 @@ Rectangle {
         }
         Keys.onEscapePressed: detail.panel.expanded = ""
         Keys.onPressed: event => {
+            if (event.key === Qt.Key_S && (event.modifiers & Qt.MetaModifier) && (event.modifiers & Qt.ShiftModifier)) {
+                event.accepted = true;
+                if (!event.isAutoRepeat) Quickshell.execDetached([detail.panel.desk, "capture"]);
+                return;
+            }
             if (event.key === Qt.Key_V && (event.modifiers & Qt.MetaModifier)) {
                 event.accepted = true;
                 if (!event.isAutoRepeat)

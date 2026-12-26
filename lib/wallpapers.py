@@ -5,7 +5,6 @@ import fcntl
 import hashlib
 import json
 import os
-import random
 from pathlib import Path
 import shutil
 import subprocess
@@ -125,19 +124,15 @@ def desktop(image, restore=False):
             if subprocess.run(["awww","query"],capture_output=True).returncode == 0:
                 break
             time.sleep(.1)
-    last = CACHE/"transition"
-    previous = last.read_text() if last.exists() else ""
-    choices = ["grow","outer","wave","wipe","fade","left","right","top","bottom"]
-    effect = "none" if restore else random.choice([e for e in choices if e!=previous])
     command = ["awww","img","--resize","crop","--transition-type"]
-    opts = ["--transition-fps","60","--transition-duration",str(random.uniform(.65,.95)),
-            "--transition-angle",str(random.randrange(360)),
-            "--transition-pos",f"{random.uniform(.1,.9):.2f},{random.uniform(.1,.9):.2f}"]
-    result = subprocess.run(command+[effect]+([] if restore else opts)+[str(image)],stdout=sys.stderr)
-    if result.returncode:
-        subprocess.run(command+["none",str(image)],check=True,stdout=sys.stderr)
-    elif not restore:
-        last.write_text(effect)
+    motion = ["--transition-fps","60","--transition-duration","1.8",
+              "--transition-bezier","0.22,0.61,0.36,1"]
+    effects = [["wave","--transition-wave","30,12","--transition-angle","25",*motion],
+               ["fade",*motion]]
+    for options in ([] if restore else effects):
+        if not subprocess.run(command+options+[str(image)],stdout=sys.stderr).returncode:
+            return
+    subprocess.run(command+["none",str(image)],check=True,stdout=sys.stderr)
 
 
 def theme(image):

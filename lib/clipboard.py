@@ -85,11 +85,17 @@ def list_items(db):
         candidates = [i for i in items if matches(i, preview)]
         if candidates:
             data, = db.execute("SELECT data FROM pins WHERE id=?", (pin_id,)).fetchone()
-            hidden.update(duplicates(candidates, preview, data))
+            originals = list(duplicates(candidates, preview, data))
+            if originals:
+                pins[-1]["origin"] = originals[0]
+            hidden.update(originals)
     return pins + [dict(i,pinned=False) for i in items if i["key"] not in hidden]
 
 
 def operate(action, key=""):
+    if action == "clear" and not key:
+        clip("wipe")
+        return True
     if action == "list":
         with closing(database()) as db:
             return list_items(db)

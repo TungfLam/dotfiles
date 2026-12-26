@@ -31,17 +31,13 @@ def average(path):
         return "#%02x%02x%02x" % pixel
 
 
-def appearance(pref, mean):
-    if pref != "auto":
-        return pref
-    return "light" if sum(v*w for v,w in zip(rgb(mean),(.2126,.7152,.0722))) >= 127.5 else "dark"
-
-
 def palette(mode, base, ink, accent, mean=None):
     dark = mode == 'dark'
     end = '#ffffff' if dark else '#000000'
     if (dark and luminance(base) > .08) or (not dark and luminance(base) < .65):
         base = '#1e2029' if dark else '#eff1f5'
+    if not dark:
+        base,ink,accent = "#dce1e9","#363d50","#7556a8"
     static = not mean and base == '#1e2029'
     if mean:
         original = base
@@ -56,6 +52,11 @@ def palette(mode, base, ink, accent, mean=None):
         # Reserve contrast for translucent overlays over bright and dark images.
         while contrast(hover,end)<5.2 or contrast(base,end)<5.2:
             base,surface,hover = (blend(c,original,.15) for c in (base,surface,hover))
+    if not dark:
+        tint = mean or "#dce1e9"
+        base = blend("#dce1e9",tint,.12)
+        surface = blend("#e5e9ef",tint,.12) if mean else "#e5e9ef"
+        hover = blend("#cfd6e2",tint,.12) if mean else "#cfd6e2"
     bar = '#1c1d25' if static else blend(base,'#000000',.035)
     def readable(value):
         for i in range(21):
@@ -104,7 +105,7 @@ if __name__ == '__main__':
             mean = average(Path("wallpaper").read_text())
         except (OSError,ValueError):
             mean = "#303040"
-        print(appearance(sys.argv[2],mean),mean)
+        print(sys.argv[2],mean)
         sys.exit()
     colors = palette(*sys.argv[1:])
     def save(name, content):

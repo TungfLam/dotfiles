@@ -10,6 +10,7 @@ PopupFrame {
     property int generation: 0
     onShownChanged: {
         generation++;
+        thumbs.clear();
         entries = [];
         confirmKey = "";
         message = "";
@@ -48,9 +49,38 @@ PopupFrame {
         const query = search.text.trim().toLocaleLowerCase();
         return entries.filter(e => (!category || (category === 2) === (e.kind === "image")) && (e.title + " " + e.detail).toLocaleLowerCase().includes(query));
     }
+    property var thumbs: new Map()
+    ListModel { id: rows }
+    function reconcile() {
+        const index = list.currentIndex
+        const selected = index >= 0 && index < rows.count ? rows.get(index).uid : ""
+        const top = list.contentY
+        const ids = filtered.map(v=>v.origin || v.key)
+        const wanted = new Set(ids)
+        for (let i=rows.count-1;i>=0;--i)
+            if (!wanted.has(rows.get(i).uid)) rows.remove(i)
+        filtered.forEach((item,i)=>{
+            const uid = ids[i]
+            if (i >= rows.count || rows.get(i).uid !== uid) {
+                let j=i+1
+                while (j<rows.count && rows.get(j).uid !== uid) ++j
+                if (j<rows.count) rows.move(j,i,1)
+                else rows.insert(i,{uid:uid,record:item})
+            }
+            if (rows.get(i).record.key !== item.key) rows.setProperty(i,"record",item)
+        })
+        const next=ids.indexOf(selected)
+        list.currentIndex=next>=0?next:Math.min(Math.max(index,0),rows.count-1)
+        list.contentY=Math.max(0,Math.min(top,rows.count*66-list.height))
+    }
     function act(op, key) {
         if (action.running || reader.running || !key)
             return;
+        if (op === "clear" && confirmKey !== "all") {
+            confirmKey = "all"
+            resetConfirm.restart()
+            return
+        }
         if (op === "delete" && key.startsWith("p") && confirmKey !== key) {
             confirmKey = key;
             message = "Delete pin and matching history? Press delete again.";
@@ -60,7 +90,7 @@ PopupFrame {
         confirmKey = "";
         message = "";
         action.generation = generation;
-        action.command = [desk, "clip", op, key];
+        action.command = op==="clear" ? [desk,"clip","clear"] : [desk, "clip", op, key];
         action.running = true;
     }
     Timer {
@@ -75,8 +105,7 @@ PopupFrame {
         if (list.currentIndex >= 0 && filtered[list.currentIndex])
             act(op, filtered[list.currentIndex].key);
     }
-    onFilteredChanged: if (list)
-        list.currentIndex = filtered.length ? 0 : -1
+    onFilteredChanged: if (list && rows) reconcile()
     Process {
         id: reader
         command: [popup.desk, "clip", "list"]
@@ -102,7 +131,6 @@ PopupFrame {
                     return;
                 if (!JSON.parse(text || "{}").ok) {
                     popup.message = "Item unavailable";
-                    reload.restart();
                 } else if (action.command[2] === "copy")
                     popup.dismiss();
                 else
@@ -141,6 +169,11 @@ PopupFrame {
                 placeholderText: "Search…"
 
                 Keys.onPressed: event => {
+                    if (event.key === Qt.Key_S && (event.modifiers & Qt.MetaModifier) && (event.modifiers & Qt.ShiftModifier)) {
+                        event.accepted = true;
+                        if (!event.isAutoRepeat) Quickshell.execDetached([popup.desk, "capture"]);
+                        return;
+                    }
                     if (event.key === Qt.Key_V && (event.modifiers & Qt.MetaModifier)) {
                         if (!event.isAutoRepeat)
                             popup.dismiss();
@@ -183,6 +216,17 @@ PopupFrame {
                 }
             }
         }
+        UiButton {
+            anchors.right: parent.right
+            y: 56
+            width: popup.confirmKey==="all" ? 140 : 34
+            height: 32
+            tones: popup.theme
+            tint: Qt.tint(tones.red,"#34ff2030")
+            glyph: ""
+            label: popup.confirmKey==="all" ? "Clear history?" : ""
+            onChosen: popup.act("clear","all")
+        }
         ListView {
             id: list
             y: 100
@@ -190,12 +234,17 @@ PopupFrame {
             height: Math.max(0, parent.height - y - (popup.message ? 24 : 0))
             clip: true
             spacing: 4
-            cacheBuffer: 0
-            model: popup.filtered
+            cacheBuffer: 160
+            model: rows
+            move: Transition { NumberAnimation { properties:"y"; duration:180; easing.type:Easing.OutCubic } }
+            displaced: Transition { NumberAnimation { properties:"y"; duration:160; easing.type:Easing.OutCubic } }
+            remove: Transition { NumberAnimation { properties:"opacity,height"; to:0; duration:140 } }
             ScrollBar.vertical: ScrollBar {}
             delegate: Rectangle {
                 id: entry
-                required property var modelData
+                required property var record
+                required property string uid
+                property var modelData: record
                 required property int index
                 property bool chosen: ListView.isCurrentItem
                 width: list.width - 8
@@ -231,12 +280,21 @@ PopupFrame {
                 }
                 Process {
                     command: [popup.desk, "clip", "thumb", entry.modelData.key]
-                    running: entry.modelData.kind === "image"
+                    property int requestGeneration: popup.generation
+                    Component.onCompleted: {
+                        requestGeneration = popup.generation
+                        if (entry.modelData.kind !== "image") return
+                        if (popup.thumbs.has(entry.uid)) preview.source=popup.thumbs.get(entry.uid)
+                        else running=true
+                    }
                     stdout: StdioCollector {
                         onStreamFinished: {
                             const response = JSON.parse(text || "{}");
-                            if (response.ok)
-                                preview.source = response.result;
+                            if (response.ok && popup.shown && requestGeneration===popup.generation) {
+                                if (popup.thumbs.size >= 64) popup.thumbs.delete(popup.thumbs.keys().next().value)
+                                popup.thumbs.set(entry.uid,response.result)
+                                preview.source = response.result
+                            }
                         }
                     }
                 }

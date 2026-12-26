@@ -74,6 +74,11 @@ PanelWindow {
                 root.dismiss();
         }
         Keys.onPressed: event => {
+            if (event.key === Qt.Key_S && (event.modifiers & Qt.MetaModifier) && (event.modifiers & Qt.ShiftModifier)) {
+                event.accepted = true;
+                if (!event.isAutoRepeat) Quickshell.execDetached([root.desk, "capture"]);
+                return;
+            }
             if ((event.modifiers & Qt.MetaModifier) && event.key === Qt.Key_V) {
                 event.accepted = true;
                 if (!event.isAutoRepeat) root.clipboardRequested();
@@ -104,6 +109,7 @@ PanelWindow {
             }
         }
         radius: 10
+        Behavior on color { ColorAnimation { duration: 400 } }
         color: Qt.alpha(root.theme.base, root.panelOpacity)
         border.color: root.theme.line
         MouseArea {

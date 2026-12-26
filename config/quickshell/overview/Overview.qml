@@ -178,6 +178,11 @@ PanelWindow {
             return k === Qt.Key_Meta || k === Qt.Key_Super_L || k === Qt.Key_Super_R;
         }
         Keys.onPressed: event => {
+            if (event.key === Qt.Key_S && (event.modifiers & Qt.MetaModifier) && (event.modifiers & Qt.ShiftModifier)) {
+                event.accepted = true;
+                if (!event.isAutoRepeat) Quickshell.execDetached([panel.desk, "capture"]);
+                return;
+            }
             if (event.isAutoRepeat && superKey(event.key))
                 return;
             meta = superKey(event.key);

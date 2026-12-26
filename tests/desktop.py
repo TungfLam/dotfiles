@@ -15,8 +15,6 @@ assert cfg["logo"]["source"]=="arch"
 assert any(isinstance(m,dict) and m.get("type")=="os" and "" in m["key"] for m in cfg["modules"])
 sys.path.insert(0,"lib")
 import lockscreen, palette
-assert palette.appearance("auto","#ffffff")=="light"
-assert palette.appearance("auto","#111111")=="dark"
 config = tomllib.loads((home/".config/alacritty/alacritty.toml").read_text())
 assert config["keyboard"]["bindings"][0]["chars"] == "\x1b\r"
 assert config["window"]["opacity"] == .85
@@ -53,17 +51,25 @@ with tempfile.TemporaryDirectory() as folder:
     assert str(lock.resolve())==rows[0]["path"] and str(desktop.resolve())==rows[1]["path"]
     walls("set","both",rows[3]["path"])
     effects=[line.split("--transition-type ")[1].split()[0] for line in (root/"actions").read_text().splitlines()]
-    assert len(effects)==2 and effects[0]!=effects[1]
+    assert effects==["wave","wave"]
     public=root/"public"
     public.mkdir()
     assert lockscreen.publish(lock,public)
     assert (public/"background.jpg").stat().st_size>0
     assert (public/"colors.ini").stat().st_mode & 0o777 == 0o640
-    assert lockscreen.layout(1366,768)==(31,202)
-    assert lockscreen.layout(1920,1080)==(48,280)
+    assert lockscreen.layout(1366,768)==(135,202)
+    assert lockscreen.layout(1920,1080)==(195,280)
     assert (lockscreen.STATE/"accent").read_text() in (public/"colors.ini").read_text()
     walls("restore")
     assert lock.resolve()==desktop.resolve() and rows[3]["path"] in (root/"actions").read_text()
+    import wallpapers
+    from unittest.mock import patch
+    with patch.dict(os.environ,env):
+        for i in range(20):
+            wallpapers.desktop(Path(rows[i%4]["path"]))
+    assert (root/"actions").read_text().count("--transition-type wave")==22
+    assert "hyprctl reload" not in Path("scripts/theme").read_text()
+    assert "pkill -USR2" not in Path("scripts/theme").read_text()
     stub("awww","exit 1")
     assert sp.run(["scripts/desk","walls","set","both",rows[0]["path"]],env=env,capture_output=True).returncode
     assert lock.resolve()==desktop.resolve()==Path(rows[3]["path"])

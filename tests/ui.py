@@ -66,6 +66,7 @@ with TemporaryDirectory() as folder, patch.dict("os.environ",XDG_DATA_HOME=folde
     def clip(action, data=None):
         if action == "list":
             return b"\n".join(k.encode()+b"\t"+v.split(b"\n")[0] for k,v in clips.items())
+        if action=="wipe": return clips.clear()
         key = data.strip().decode()
         if action=="decode":
             return clips[key]
@@ -85,7 +86,7 @@ with TemporaryDirectory() as folder, patch.dict("os.environ",XDG_DATA_HOME=folde
         assert set(clips)=={"2","3"}
         operate("pin","2")
         original=clips["2"]
-        clips.clear()
+        operate("clear")
         assert [i["key"] for i in operate("list")] == ["p3"]
         with patch("subprocess.run") as cmd:
             operate("copy","p3")

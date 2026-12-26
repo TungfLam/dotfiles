@@ -29,14 +29,15 @@ grep -qx custom "$HOME/.config/quickshell/Control.qml"
 grep -qx original "$HOME"/.local/state/hybrid/backup-*/.config/hypr/hyprland.lua
 [[ -L $HOME/.config/hypr/hyprland.lua && ! -L $HOME/.config/fcitx5/profile ]]
 grep -Eq '^#[[:xdigit:]]{6}( #[[:xdigit:]]{6}){2}$' "$HOME/.cache/hybrid/current"
-printf '#!/bin/bash\necho image > "$3"\n' > "$tmp/bin/grim"
+printf '#!/bin/bash\ncp "$HOME/pixel.png" "$3"\n' > "$tmp/bin/grim"
+(cd "$HOME"; python3 -c 'from PIL import Image;Image.new("RGB",(4,4)).save("pixel.png")' )
 printf '#!/bin/bash\ncat > "$HOME/copied"\n' > "$tmp/bin/wl-copy"
 printf '#!/bin/bash\n[[ $* == *Capture* ]] && echo default || :\n' > "$tmp/bin/notify-send"
 printf '#!/bin/bash\necho "$*" > "$HOME/reveal"\n' > "$tmp/bin/gdbus"
 chmod +x "$tmp/bin/notify-send" "$tmp/bin/gdbus"
 chmod +x "$tmp"/bin/{grim,wl-copy}
 scripts/desk shot '-30,42 100x200'
-grep -qx image "$HOME/copied"
+cmp "$HOME/pixel.png" "$HOME/copied"
 for i in {1..50}; do [[ -s $HOME/reveal ]] && break; sleep .02; done
 grep -q 'ShowItems.*Pictures/Screenshots/.*png' "$HOME/reveal"
 if scripts/desk shot 'bad geometry'; then exit 1; fi
@@ -116,6 +117,28 @@ for i in {1..30}; do scripts/desk clipboard; done
 [[ $(grep -c 'call hybrid clipboard$' "$HOME/launches") == 30 ]]
 scripts/desk control
 scripts/desk control
+cat > "$tmp/bin/qs" <<'STUB'
+#!/bin/bash
+case "${6:-}" in
+  capture) echo opening ;;
+  captureState) echo "$TEST_STATE" ;;
+esac
+STUB
+printf '#!/bin/bash\necho called >> "$HOME/slurp"\necho "10,20 60x80"\n' > "$tmp/bin/slurp"
+chmod +x "$tmp/bin/slurp"
+for state in ready cancelled; do TEST_STATE=$state scripts/desk capture; done
+[[ ! -f $HOME/slurp ]]
+TEST_STATE=opening scripts/desk capture
+grep -qx called "$HOME/slurp"
+TEST_STATE=failed scripts/desk capture
+grep -qx called "$HOME/slurp"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/wl-copy"
+scripts/desk shot '0,0 10x10'
+grep -q 'clipboard 1' "$tmp/hybrid-capture.last"
+printf '#!/bin/bash\necho invalid > "$3"\n' > "$tmp/bin/grim"
+if scripts/desk shot '0,0 10x10'; then exit 1; fi
+grep -q 'grim 1' "$tmp/hybrid-capture.last"
+[[ $(find "$HOME/Pictures/Screenshots" -type f | wc -l) == 4 ]]
 [[ $(grep -c 'call hybrid control$' "$HOME/launches") == 2 ]]
 [[ -L $HOME/.config/quickshell/shell.qml && -L $HOME/.config/quickshell/overview/WindowPreview.qml ]]
 scripts/desk clock | grep -E "█|[0-9]{2}:[0-9]{2}:[0-9]{2}" >/dev/null

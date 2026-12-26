@@ -24,7 +24,7 @@ PopupFrame {
         },
         {
             key: "dark",
-            label: "Appearance", menu:true,
+            label: "Dark Style",
             icon: "",
             tone: "accent"
         },
@@ -286,7 +286,6 @@ PopupFrame {
                                     label: spec.label
                                     checked: key === "wifi" ? panel.system.wifi : key === "bt" ? panel.system.bt : !!panel.info[key] && key !== "profile"
                                     detail: {
-                                        if (key === "dark") return panel.info.appearance==="auto"?"Auto":checked?"Dark":"Light"
                                         if (key === "profile")
                                             return panel.system.profileNames[panel.info.profile] || "—";
                                         if (key === "wallpaper")
@@ -316,7 +315,7 @@ PopupFrame {
                         Details {
                             panel: settingsRoot
                             width: main.width
-                            section: pair.index === 0 ? (panel.expanded === "bt" ? "bt" : "wifi") : pair.index === 1 ? "dark" : pair.index === 2 ? "profile" : ""
+                            section: pair.index === 0 ? (panel.expanded === "bt" ? "bt" : "wifi") : pair.index === 2 ? "profile" : ""
                             onHeightChanged: scroll.reveal(this)
                         }
                     }

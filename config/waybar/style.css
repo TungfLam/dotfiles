@@ -1,9 +1,10 @@
 @import url("../../.cache/hybrid/colors.css");
 * { font-family: Inter, "JetBrainsMono Nerd Font", sans-serif; font-size: 12px; font-weight: 600; min-height: 0; }
+window#waybar, #custom-meter, #network.rate { transition: background-color 400ms ease, color 400ms ease; }
 window#waybar { background: alpha(@bar, 0.86); color: @ink; border-radius: 9px; }
 #workspaces, #custom-wallpaper, #tray, #links, #wireplumber, #battery, #clock, #custom-notification, #custom-control, #custom-record {
   margin: 5px 3px; padding: 0 8px; border-radius: 6px; background: alpha(@surface, 0.85);
-  transition: background-color 160ms ease;
+  transition: background-color 400ms ease, color 400ms ease;
 }
 #workspaces { margin-left: 10px; padding: 0 5px; }
 #workspaces button { min-width: 19px; padding: 0; background: transparent; color: @blue; border: none; border-radius: 5px; transition: all 160ms ease; }
@@ -12,7 +13,8 @@ window#waybar { background: alpha(@bar, 0.86); color: @ink; border-radius: 9px; 
 #workspaces button.active { color: @pink; }
 #workspaces button.active label { font-size: 15px; }
 #workspaces button.urgent, #custom-record, #battery.critical { color: @red; }
-#clock, #custom-notification { color: @gold; }
+#clock { color: @ink; }
+#custom-notification { color: @gold; }
 #links, #battery { color: @blue; }
 #bluetooth { padding-left: 10px; }
 #bluetooth.off, #bluetooth.disabled, #network.disconnected, #wireplumber.muted { color: @muted; }

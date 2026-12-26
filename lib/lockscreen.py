@@ -12,7 +12,7 @@ PUBLIC = Path("/var/lib/hybrid-sddm")
 
 
 def layout(width, height):
-    return max(10,int(min((width-80)/21,(height/2-100)/9))), round(height/4+10)
+    return 5*max(1,int(min(width*.52/25.5,(height/2-100)/5))), round(height/4+10)
 
 
 def publish(image, public=PUBLIC):
@@ -33,7 +33,7 @@ def publish(image, public=PUBLIC):
         with NamedTemporaryFile(dir=public,delete=False) as output:
             path=Path(output.name)
             if name=="colors.ini":
-                output.write(f"[General]\nAccent={accent}\n".encode())
+                output.write(f"[General]\nAccent={accent}\nMean={mean[1:]}\n".encode())
             else:
                 with Image.open(image) as source:
                     picture=ImageOps.exif_transpose(source).convert("RGB")
@@ -55,12 +55,27 @@ def configure(destination):
             sizes.append(layout(w/m["scale"],h/m["scale"]))
         size,offset=min(sizes)
     except (OSError,ValueError,subprocess.SubprocessError,KeyError):
-        size,offset=30,202
+        size,offset=135,202
     accent=(STATE/"accent").read_text().strip()
     if len(accent)!=6 or any(c not in "0123456789abcdef" for c in accent):
         return
-    Path(destination).write_text(template.replace("cba6f7",accent).replace("font_size = 30",f"font_size = {size}")
-                                .replace("position = 0, 202",f"position = 0, {offset}"))
+    template=template.replace("cba6f7",accent)
+    frame=Path(destination).parent/"frame.png"
+    if frame.is_file():
+        template=template.split("label {")[0]+f"""image {{
+    path = {frame}
+    size = {size}
+    rounding = 0
+    border_size = 0
+    reload_time = 1
+    position = 0, {offset}
+    halign = center
+    valign = center
+}}
+"""
+    else:
+        template=template.replace("position = 0, 202",f"position = 0, {offset}")
+    Path(destination).write_text(template)
 
 
 if __name__=="__main__":

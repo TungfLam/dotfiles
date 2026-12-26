@@ -21,9 +21,12 @@ PopupFrame {
         refreshPalette();
         request(["list"]);
     }
+    property var pending: null
     function request(args) {
-        if (worker.running)
-            return;
+        if (worker.running) {
+            if (args[0] === "set") pending = args
+            return
+        }
         message = "";
         worker.command = [desk, "walls"].concat(args);
         worker.running = true;
@@ -43,6 +46,12 @@ PopupFrame {
             }
         }
         onExited: (code, status) => {
+            if (gallery.pending) {
+                const next = gallery.pending
+                gallery.pending = null
+                Qt.callLater(()=>gallery.request(next))
+                return
+            }
             if (code !== 0)
                 gallery.message = "Could not update wallpapers";
             else if (command[2] === "set") {
@@ -85,7 +94,7 @@ PopupFrame {
             tones: gallery.theme
             tint: tones.accent
             label: "+  Import"
-            enabled: !worker.running
+            enabled: !worker.running || !cell.modelData.add
             onChosen: picker.open()
         }
         Row {
@@ -182,7 +191,7 @@ PopupFrame {
                         id: hit
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: !worker.running
+                        enabled: !worker.running || !cell.modelData.add
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (cell.modelData.add)

@@ -18,6 +18,13 @@ shell_lock="${XDG_RUNTIME_DIR:-$cache}/hybrid-shell-${HYPRLAND_INSTANCE_SIGNATUR
 launch_shell() {
   flock -n -o "$shell_lock" qs -p "$shell" </dev/null &
 }
+capture_log="${XDG_RUNTIME_DIR:-$cache}/hybrid-capture.last"
+capture_result() {
+  printf '%s %s %s\n' "$(date -Iseconds)" "$1" "$2" > "$capture_log"
+}
+capture_ipc() {
+  timeout .25s qs ipc -p "$shell" call hybrid "$@" 2>/dev/null
+}
 case ${1:-} in
 shell) launch_shell; wait ;;
 overview|control|wallpaper|clipboard)
@@ -68,9 +75,13 @@ lock)
   if ! clock_dir=$(mktemp -d "${XDG_RUNTIME_DIR:-$cache}/hybrid-clock.XXXXXXXX"); then
     exec hyprlock
   fi
-  export HYBRID_CLOCK="$clock_dir/frame"
+  export HYBRID_CLOCK="$clock_dir/frame.png"
   python3 "$here/../lib/clock.py" "$HYBRID_CLOCK" &
   helper=$!
+  for i in {1..20}; do
+    if [[ -s $HYBRID_CLOCK ]] || ! kill -0 "$helper" 2>/dev/null; then break; fi
+    sleep .01
+  done
   cleanup_clock() {
     kill "$helper" 2>/dev/null || :
     wait "$helper" || :
@@ -99,7 +110,7 @@ theme)
 dark)
   if [[ -f $cache/light ]]; then exec "$here/desk" appearance dark; else exec "$here/desk" appearance light; fi ;;
 appearance)
-  case "$2" in dark|light|auto) echo "$2" > "$cache/appearance";; *) exit 2;; esac
+  case "$2" in dark|light) echo "$2" > "$cache/appearance";; *) exit 2;; esac
   exec "$here/desk" theme ;;
 dynamic) toggle static ;;
 night) pkill -u "$UID" -x hyprsunset || exec hyprsunset -t 4000 ;;
@@ -133,9 +144,40 @@ status)
     printf '● REC %02d:%02d\n' "$((elapsed/60))" "$((elapsed%60))"
   fi ;;
 stop) if recording; then kill -INT "$pid"; fi ;;
+capture-status)
+  for cmd in qs grim slurp wl-copy; do command -v "$cmd" || echo "$cmd missing"; done
+  capture_ipc captureState current || echo "IPC unavailable"
+  [[ ! -f $capture_log ]] || cat "$capture_log" ;;
 capture)
   if recording; then kill -INT "$pid"; exit; fi
-  exec qs -p "$HOME/.config/quickshell/capture/Capture.qml" ;;
+  exec 7>"$capture_log.lock"
+  flock -n 7 || exit 0
+  token=$(( $(date +%s%3N) + 1200 ))
+  started=no
+  state=idle
+  capture_result request 0
+  while (( $(date +%s%3N) < token )); do
+    if [[ $state == idle ]]; then
+      state=$(capture_ipc capture "$token" || :)
+      if [[ -z $state && $started == no ]]; then
+        (exec 7>&-; launch_shell)
+        started=yes
+      fi
+    else
+      state=$(capture_ipc captureState "$token" || :)
+    fi
+    case $state in
+      ready|busy|cancelled) capture_result "$state" 0; exit 0 ;;
+      expired|failed) break ;;
+      "") state=idle ;;
+    esac
+    sleep .04
+  done
+  capture_ipc cancelCapture "$token" || :
+  capture_result slurp 1
+  if ! geometry=$(slurp); then capture_result cancelled 0; exit 0; fi
+  exec 7>&-
+  exec "$here/desk" shot "$geometry" ;;
 shot|record)
   geometry=${2:-}
   if [[ -z $geometry ]]; then geometry=$(slurp); fi
@@ -144,9 +186,33 @@ shot|record)
   stamp=$(date +%F_%H-%M-%S_%N)
   if [[ $1 == shot ]]; then
     file="$HOME/Pictures/Screenshots/$stamp.png"
-    mkdir -p "$(dirname "$file")"
-    grim -g "$geometry" "$file"
-    wl-copy --type image/png < "$file"
+    if ! mkdir -p "$(dirname "$file")" || [[ ! -w ${file%/*} ]]; then
+      capture_result storage 1
+      notify-send -u critical Capture 'Screenshot directory unavailable'
+      exit 1
+    fi
+    tmp=$(mktemp "$file.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    saved=no
+    for attempt in 1 2; do
+      if timeout 5 grim -g "$geometry" "$tmp" &&
+         python3 -c 'from PIL import Image; import sys; Image.open(sys.argv[1], formats=["PNG"]).verify()' "$tmp" 2>/dev/null; then
+        mv "$tmp" "$file"
+        saved=yes
+        break
+      fi
+      sleep .12
+    done
+    if [[ $saved != yes ]]; then
+      capture_result grim 1
+      notify-send -u critical Capture 'Screenshot failed'
+      exit 1
+    fi
+    capture_result saved 0
+    if ! timeout 4 wl-copy --type image/png < "$file"; then
+      capture_result clipboard 1
+      notify-send Capture 'Image saved, clipboard unavailable' || :
+    fi
   else
     exec 9>"$run.lock"
     flock -n 9 || exit 1
@@ -162,7 +228,7 @@ shot|record)
   [[ $1 == shot ]] || title="Recording saved"
   # Keep the notification action alive without holding the recorder lock.
   (
-    exec 9>&-
+    exec 9>&- 7>&-
     options=(-a Capture -A default="Show in Files")
     if [[ $1 == shot ]]; then options+=(-i "$file"); else options+=(-i video-x-generic); fi
     if [[ $(notify-send "${options[@]}" "$title" "$(basename "$file")") == default ]]; then
