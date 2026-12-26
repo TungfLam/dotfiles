@@ -9,6 +9,11 @@ import tempfile
 import tomllib
 
 home = Path.home()
+matugen = tomllib.loads((home/".config/matugen/config.toml").read_text())
+assert isinstance(matugen["config"], dict)
+template = matugen["templates"]["hybrid"]
+assert Path(template["input_path"]).expanduser().is_file()
+assert Path(template["output_path"]).expanduser() == home/".cache/hybrid/palette"
 assert (home/".config/hybrid/zsh/.zshrc").resolve() == Path("config/hybrid/zsh/.zshrc").resolve()
 cfg=json.loads((home/".config/fastfetch/config.jsonc").read_text())
 assert cfg["logo"]["source"]=="arch"

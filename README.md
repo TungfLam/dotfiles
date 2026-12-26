@@ -170,7 +170,7 @@ Chạy `./install.sh --packages` bằng tài khoản thường. Script dùng yay
 |---|---|---|
 | `packages.txt` | pacman | fastfetch |
 | `packages-aur.txt` | AUR | tty-clock |
-| `packages-pipx.txt` | pipx | terminal-rain-lightning |
+| `packages-pipx.txt` | pipx | `git+https://github.com/rmaake1/terminal-rain-lightning.git` |
 
 Nếu chưa có đường dẫn lệnh pipx trong shell, dùng `~/.local/bin/terminal-rain`. Chạy `./tests/check.sh && ./install.sh --apply`, kiểm tra `hyprctl configerrors`, rồi đăng xuất và đăng nhập lại để bật trình theo dõi cửa sổ.
 
