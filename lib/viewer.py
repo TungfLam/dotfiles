@@ -76,10 +76,12 @@ def main(kind, filename):
         raise ValueError("Expected a local file")
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     server = lock = None
+    ws = 0
     if runtime and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        ws = windows.workspace_id(windows.query("activeworkspace"))
+    if ws > 0:
         directory = Path(runtime)/"hybrid-view"
         directory.mkdir(mode=0o700, exist_ok=True)
-        ws = windows.number(windows.query("activeworkspace")["id"])
         lock = (directory/f"{kind}-{ws}.lock").open("a")
         fcntl.flock(lock,fcntl.LOCK_EX)
         if route(kind,path,directory,ws):

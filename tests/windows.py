@@ -28,6 +28,21 @@ with TemporaryDirectory() as tmp:
     main("restore-hidden")
     assert calls==["window.move({window='address:0xabc',workspace=2,follow=false})"]
     data["clients"].pop()
+    # 0.57.2 sends no id for special workspaces, including the old hide target.
+    special = dict(type="special", address="special:hidden-2", name="hidden-2")
+    named = dict(type="normal", address="name:dev", name="dev")
+    mixed = [dict(client, workspace=w) for w in (None, {}, named, special)]
+    with patch.dict(data, clients=mixed, workspaces=[named,special,{"id":2}]):
+        calls.clear()
+        main("restore-hidden")
+        assert calls==["window.move({window='address:0xabc',workspace=2,follow=false})"]
+        with redirect_stdout(io.StringIO()) as output:
+            main("overview-data")
+        items = json.loads(output.getvalue())["windows"]
+        assert len(items)==1 and items[0]["hidden"]
+        with redirect_stdout(io.StringIO()) as output:
+            main("switch-data")
+        assert json.loads(output.getvalue())["windows"]==[]
     # Restoring the last hidden window must leave a target for Super+arrows.
     data["activewindow"]={}
     restored=dict(client,workspace=dict(id=2,name="2"),floating=True)

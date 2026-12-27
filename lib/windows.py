@@ -19,10 +19,28 @@ def address(value):
         raise ValueError("invalid address")
     return "'address:" + value + "'"
 
+def workspace_id(ws):
+    # Hyprland 0.57 omits id for named and special workspaces.
+    value = (ws or {}).get("id")
+    return value if type(value) is int else 0
+
+
+def client_workspace_id(client):
+    return workspace_id(client.get("workspace"))
+
+
 def origin(client):
-    ws = client["workspace"]
-    hidden = re.fullmatch(r"special:hidden-([1-9][0-9]*)", ws["name"])
-    return int(hidden[1]) if hidden else ws["id"]
+    ws = client.get("workspace") or {}
+    if client_workspace_id(client) > 0:
+        return client_workspace_id(client)
+    if ws.get("type") not in (None, "special"):
+        return 0
+    addressable = ws.get("address") or ws.get("name") or ""
+    if ws.get("type") == "special" and not addressable.startswith("special:"):
+        addressable = "special:" + addressable
+    hidden = re.fullmatch(r"special:hidden-([1-9][0-9]{0,9})", addressable)
+    return int(hidden[1]) if hidden and int(hidden[1]) <= 2147483647 else 0
+
 
 def number(value):
     n = int(value)
@@ -45,13 +63,13 @@ def move(client, target, silent=False):
 
 
 def visible(c, n):
-    return c["workspace"]["id"] == n and c.get("mapped", True) and not c.get("hidden")
+    return client_workspace_id(c) == n and c.get("mapped", True) and not c.get("hidden")
 
 
 def snapshot(c):
     return dict(id=c["address"], title=c["title"], app=c["class"], ws=origin(c),
                 at=c.get("at", [0, 0]), size=c.get("size", [0, 0]), monitor=c.get("monitor", -1),
-                floating=c["floating"], fullscreen=bool(c.get("fullscreen")), hidden=c["workspace"]["id"] < 0)
+                floating=c["floating"], fullscreen=bool(c.get("fullscreen")), hidden=client_workspace_id(c) <= 0)
 
 
 def switch_order(clients, n, active):
@@ -235,7 +253,7 @@ def watch():
                     elif event in ("openwindow", "movewindowv2"):
                         addr = "0x" + data.split(",")[0]
                         client = next((c for c in query("clients") if c["address"] == addr), None)
-                        if client and client["workspace"]["id"] > 0:
+                        if client and client_workspace_id(client) > 0:
                             n = origin(client)
                             if event != "openwindow" or mode(n).exists():
                                 apply(client, n)
@@ -253,23 +271,25 @@ def main(cmd, *args):
         # Retire only special workspaces created by the former Super+Q shortcut.
         restored = set()
         for client in query("clients"):
-            if client["workspace"]["id"] < 0 and origin(client)>0 and client.get("mapped", True):
+            if client_workspace_id(client) <= 0 and origin(client)>0 and client.get("mapped", True):
                 target = number(origin(client))
                 move(client, target, silent=True)
                 restored.add(target)
         if restored:
-            current = query("activeworkspace")["id"]
+            current = workspace_id(query("activeworkspace"))
             if current in restored and not query("activewindow").get("address"):
                 candidates = switch_order(query("clients"), current, "")
                 if candidates:
                     main("focus", candidates[0]["address"], str(current))
         return
-    n = number(query("activeworkspace")["id"])
+    n = workspace_id(query("activeworkspace"))
+    if n <= 0 and cmd != "workspace":
+        return
     if cmd in ("left", "right", "workspace"):
         if cmd == "workspace":
             target = number(args[0])
         elif cmd == "left" and n == 1:
-            target = 1 + max([n]+[w["id"] for w in query("workspaces")])
+            target = 1 + max([n]+[workspace_id(w) for w in query("workspaces")])
         else:
             target = n + (1 if cmd=="right" else -1)
         return dispatch("focus({workspace=%d})" % number(target))
@@ -290,7 +310,7 @@ def main(cmd, *args):
             return main("focus", ordered[index % len(ordered)]["address"], str(n))
         return
     if cmd == "overview-data":
-        ids = {w["id"] for w in query("workspaces") if w["id"] > 0} | {n}
+        ids = {workspace_id(w) for w in query("workspaces") if workspace_id(w) > 0} | {n}
         clients = [c for c in clients if origin(c)>0 and c.get("mapped",True)]
         ids.update(range(1, 10))
         ids.update(origin(c) for c in clients)
@@ -309,9 +329,9 @@ def main(cmd, *args):
         client = next((c for c in clients if c["address"] == addr), None)
         if not client or origin(client) <= 0:
             raise ValueError("window no longer available")
-        if client["workspace"]["id"] != target:
+        if client_workspace_id(client) != target:
             move(client, target, silent=True)
-            if not any(c["address"] == addr and c["workspace"]["id"] == target
+            if not any(c["address"] == addr and client_workspace_id(c) == target
                        for c in query("clients")):
                 raise RuntimeError("workspace move was not applied")
     elif cmd in ("tile", "float"):
@@ -320,14 +340,14 @@ def main(cmd, *args):
         else:
             mode(n).unlink(missing_ok=True)
         for client in clients:
-            if client["workspace"]["id"]==n:
+            if client_workspace_id(client)==n:
                 apply(client,n)
     elif cmd == "focus":
         client = next((c for c in clients if c["address"]==args[0]),None)
         if len(args)>1 and (not client or n != number(args[1]) or not visible(client, n)):
             return
         if client and origin(client)>0:
-            if client["workspace"]["id"]<0:
+            if client_workspace_id(client)<=0:
                 move(client, origin(client))
             addr = address(args[0])
             maximized = next((c for c in clients if visible(c,n) and c.get("fullscreen")==1

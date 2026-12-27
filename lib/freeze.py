@@ -33,13 +33,16 @@ def freeze(folder):
         screens=list(frames)
     if not screens:
         raise ValueError("no displays")
-    spaces={m["activeWorkspace"]["id"] for m in monitors}
-    spaces.update(m["specialWorkspace"]["id"] for m in monitors if m.get("specialWorkspace",{}).get("id"))
+    def workspace_key(ws):
+        ws = ws or {}
+        return ws.get("id") or ws.get("address") or None
+    spaces = {workspace_key(m.get(key)) for m in monitors
+              for key in ("activeWorkspace", "specialWorkspace")} - {None}
     def priority(c):
         rank=c.get("focusHistoryID",-1)
         return (not c["floating"],rank if rank>=0 else 10**9)
     windows=[[*c["at"],*c["size"]] for c in sorted(clients,key=priority)
-             if c["mapped"] and not c["hidden"] and (c["workspace"]["id"] in spaces or c.get("pinned"))]
+             if c["mapped"] and not c["hidden"] and (workspace_key(c.get("workspace")) in spaces or c.get("pinned"))]
     data=json.dumps(dict(screens=screens,windows=windows,session=folder.name,focused=next((m["name"] for m in monitors if m.get("focused")),screens[0]["name"])))
     (folder/"frames.json").write_text(data)
     print(data)
