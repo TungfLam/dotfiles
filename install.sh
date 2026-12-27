@@ -92,6 +92,9 @@ if [[ $mode == --apply ]]; then
       exit 1
     fi
   done
+  if ! scripts/hyprexpo build; then
+    echo "Bundled HyprExpo unavailable. Super will use the Quickshell grid."
+  fi
   mkdir -p "$HOME/Pictures/Wallpapers"
   XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" python3 lib/viewer.py install
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then

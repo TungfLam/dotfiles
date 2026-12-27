@@ -11,10 +11,13 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp" XDG_DATA_HOME="$tmp/data"
+export XDG_CACHE_HOME="$HOME/.cache"
 unset HYPRLAND_INSTANCE_SIGNATURE
 mkdir -p "$tmp/bin" "$HOME/.config/hypr"
 export PATH="$tmp/bin:$PATH"
 ln -s /usr/bin/false "$tmp/bin/matugen"
+# Exercise the fallback without compiling a native plugin for each fixture.
+ln -s /usr/bin/false "$tmp/bin/pkg-config"
 echo unrelated > "$HOME/.zshrc"
 mkdir -p "$HOME/.config/quickshell"
 ln -s "$PWD/config/quickshell/Overview.qml" "$HOME/.config/quickshell/Overview.qml"
@@ -96,6 +99,8 @@ ln -sfn "$tmp/missing" "$HOME/.config/hypr/hyprland.lua"
 [[ $HOME/.config/hypr/hyprland.lua -ef config/hypr/hyprland.lua ]]
 python3 tests/windows.py
 lua tests/gestures.lua
+lua tests/expo.lua
+./tests/hyprexpo.sh
 python3 tests/cursors.py
 python3 tests/session.py
 python3 tests/ui.py
@@ -161,6 +166,7 @@ grep -q 'grim 1' "$tmp/hybrid-capture.last"
 [[ $(find "$HOME/Pictures/Screenshots" -type f | wc -l) == 4 ]]
 [[ $(grep -c 'call hybrid control$' "$HOME/launches") == 2 ]]
 [[ -L $HOME/.config/quickshell/shell.qml && -L $HOME/.config/quickshell/overview/WindowPreview.qml ]]
+[[ -L $HOME/.config/quickshell/overview/ExpoTile.qml ]]
 scripts/desk clock | grep -E "^[0-9]{1,2}:[0-9]{2}$" >/dev/null
 grep -qx unrelated "$HOME/.zshrc"
 python3 tests/desktop.py

@@ -58,6 +58,9 @@ with tempfile.TemporaryDirectory() as temp:
         if path.name in ("Switcher.qml","PowerMenu.qml","DragPreview.qml"):
             src=src.replace("id: panel","id: panel; property var sent: []").replace("id: menu","id: menu; property var sent: []")
             src=src.replace("Quickshell.execDetached(","sent.push(")
+        if path.name=="Overview.qml":
+            src=src.replace("id: panel","id: panel; property var sent: []; readonly property var command: moving.command; function complete(code) { moving.running=false; moving.exited(code,0) }")
+            src=src.replace("Quickshell.execDetached(","sent.push(")
         if path.name=="Clipboard.qml":
             src=src.replace("id: popup","id: popup; readonly property int cursor: list.currentIndex")
         if path.name=="ThemeReader.qml":
@@ -79,7 +82,9 @@ QtObject { signal streamFinished(); property string text }""")
 Item { property var captureSource;property bool live;property bool hasContent:false }""")
     (folder/"Test.qml").write_text('''import QtQuick
 import "Links.js" as Links
+import QtTest
 Window {
+    TestCase {id:driver;when:false}
     Component.onCompleted:{
         const data={wifi:true,bt:true,ssid:{name:"A&B<123456"},connectedNames:["Old","Headphones"]}
         const wifi=JSON.parse(Links.format("wifi",data,1920))
@@ -194,16 +199,20 @@ Window {
                 win.frame=item
             } else if (args[0]==="Overview") {
                 item.toggle()
-                const windows=["Alacritty","Firefox","Thunar","Alacritty","Code"].map((app,i)=>({
-                    app:app,title:"Test",id:"0x"+i,ws:i===4?2:1,hidden:i===3,
-                    at:[(i%2)*760,Math.floor(i/2)*456],size:[750,440],monitor:1
+                const windows=["Alacritty","Firefox","Thunar","Alacritty","Code","Firefox","Thunar"].map((app,i)=>({
+                    app:app,title:"Test",id:"0x"+i,ws:i<4?1:i===4?2:3,hidden:i===3,
+                    at:[[12,12],[773,12],[773,463],[12,12],[12,12],[80,60],[630,300]][i],
+                    size:[[747,888],[735,437],[735,437],[750,440],[1496,888],[950,650],[810,540]][i],monitor:1
                 }))
-                item.acceptSnapshot({windows:windows,current:1,workspaces:[1,2,3,4],nextId:5,
+                item.acceptSnapshot({windows:windows,current:1,workspaces:[1,2,3,4],nextId:5,wallpaper:PHOTO,
                     monitors:[{id:1,x:0,y:0,width:1520,height:912,scale:1}]})
-                item.step(1)
+                item.navigate(1,0)
                 if (item.selected!==2 || item.clients.length!==1) Qt.exit(3)
-                item.step(-1)
-                if (item.clients.length!==4) Qt.exit(4)
+                item.navigate(0,1)
+                if (item.selected!==4) Qt.exit(41)
+                item.navigate(-1,0)
+                item.navigate(0,-1)
+                if (item.selected!==1 || item.clients.length!==4) Qt.exit(4)
                 win.frame=item
             } else if (args[0]==="Clipboard") {
                 const popup=item
@@ -242,14 +251,43 @@ Window {
             frame.grabToImage(function(r){
                 if (!r.saveToFile(args[0]+args[1]+".png")) { Qt.exit(5);return }
                 if (args[0]==="Overview") {
-                    ld.item.dragTo(ld.item.clients[3],Qt.point(1,1))
-                    if (ld.item.destination!==0) {Qt.exit(8);return}
-                    ld.item.drop()
-                    ld.item.dragTo(ld.item.clients[3],Qt.point(win.width/2,win.height*.12))
-                    if (ld.item.destination!==3) {Qt.exit(6);return}
-                    ld.item.drop()
-                    ld.item.closeView()
-                    if (ld.item.selected!==1) Qt.exit(22)
+                    const panel=ld.item, source=panel.clients[3]
+                    function center(i) {
+                        const t=panel.targetAt(i)
+                        return t.mapToItem(panel.stageItem,t.width/2,t.height/2)
+                    }
+                    panel.dragTo(source,Qt.point(1,1))
+                    if (panel.destination!==0) {Qt.exit(8);return}
+                    panel.drop()
+                    if (panel.busy) Qt.exit(42)
+                    panel.dragTo(source,center(4))
+                    if (panel.destination!==5) Qt.exit(43)
+                    panel.cancelDrag()
+                    const first=panel.targetAt(0), target=panel.targetAt(2)
+                    driver.mouseMove(first,first.width-26,20)
+                    driver.mousePress(first,first.width-26,20)
+                    if(!panel.pressedClient || panel.pressedClient.id!==source.id) {Qt.exit(60);return}
+                    driver.mouseMove(target,target.width/2,target.height/2,20,Qt.LeftButton)
+                    if (panel.destination!==3) {Qt.exit(6);return}
+                    driver.mouseRelease(target,target.width/2,target.height/2)
+                    if (panel.command.slice(1).join(" ")!=="move-to 0x3 3") Qt.exit(44)
+                    panel.complete(0)
+                    if (panel.selected!==3 || !panel.shown || panel.sent.length) Qt.exit(22)
+                    panel.dragTo(source,center(1))
+                    panel.drop()
+                    panel.complete(1)
+                    if (panel.selected!==3 || !panel.message || panel.sent.length) Qt.exit(45)
+                    panel.acceptSnapshot({current:1,workspaces:[1,2,3,4,8],nextId:9,windows:[],
+                        monitors:[{id:3,x:-1280,y:120,width:1080,height:1920,transform:1,scale:1.5}]})
+                    const box=panel.geometry({monitor:3,at:[-640,120],size:[640,720]},640,360)
+                    if (box.x!==320 || box.y!==0 || box.width!==320 || box.height!==360) Qt.exit(46)
+                    panel.navigate(0,1)
+                    if (panel.selected!==8) Qt.exit(47)
+                    panel.navigate(0,1)
+                    if (panel.selected!==9) Qt.exit(48)
+                    panel.navigate(0,-1)
+                    panel.toggle()
+                    if (panel.shown || panel.sent.length!==1 || panel.sent[0].slice(1).join(" ")!=="workspace 8") Qt.exit(49)
                 } else if (args[0]==="DragPreview" || args[0]==="Switcher") {
                     ld.item.cancel()
                     if (ld.item.active) Qt.exit(23)

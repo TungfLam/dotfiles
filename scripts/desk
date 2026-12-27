@@ -60,6 +60,7 @@ power|shutdown)
 start)
   "$here/desk" watch &
   launch_shell
+  "$here/hyprexpo" load &
   # Restore the wallpaper and its palette together once awww is ready.
   dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || :
   systemctl --user start hyprpolkitagent.service &

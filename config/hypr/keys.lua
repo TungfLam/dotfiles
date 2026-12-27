@@ -16,9 +16,48 @@ end
 hl.bind("SUPER + Return", d.exec_cmd("alacritty"))
 hl.bind("SUPER + W", d.window.close())
 hl.bind("SUPER + space", d.exec_cmd("fcitx5-remote -t"))
-for _, key in ipairs({"Super_L", "Super_R"}) do
-    hl.bind(key, d.exec_cmd("$HOME/.local/bin/desk overview"), {release=true})
+-- The module can be loaded after startup or unloaded during a compositor update.
+-- Never retain a plugin function across an unload.
+local function expo()
+    return hl.plugin and hl.plugin.hyprexpo and hl.plugin.hyprexpo.expo
 end
+if expo() then
+    for i = 1, 4 do
+        hl.workspace_rule({workspace=tostring(i), persistent=true})
+    end
+    hl.config({plugin={hyprexpo={
+        dynamic_grid=1, skip_empty=0, fill_gaps=0, mru_sort=0,
+        gaps_in=10, gaps_out=24, tile_rounding=10, border_width=2,
+        wallpaper_bg=1, drag_drop_enable=1, number_key_mode="workspace",
+        label_text_mode="id", label_position="top-left", label_size=24,
+        keynav_enable=1, gesture_fingers=3, gesture_direction="up"
+    }}})
+    hl.define_submap("hyprexpo", function()
+        for _, direction in ipairs({"left", "right", "up", "down"}) do
+            hl.bind(direction, function() hl.plugin.hyprexpo.kb_focus(direction) end)
+        end
+        local function confirm() hl.plugin.hyprexpo.kb_confirm() end
+        hl.bind("Return", confirm)
+        hl.bind("Escape", function() hl.plugin.hyprexpo.expo("cancel") end)
+        for _, key in ipairs({"Super_L", "Super_R"}) do
+            hl.bind(key, confirm, {release=true})
+        end
+    end)
+end
+local grid = d.exec_cmd("$HOME/.local/bin/desk overview")
+local function overview()
+    local toggle = expo()
+    if toggle then
+        local ok, result = pcall(toggle, "toggle")
+        if ok and result ~= false then return end
+    end
+    hl.dispatch(grid)
+end
+for _, key in ipairs({"Super_L", "Super_R"}) do
+    hl.bind(key, overview, {release=true})
+end
+-- The shell also knows about our private special:hidden-N workspaces.
+hl.bind("SUPER + G", grid)
 for i = 1, 10 do
     local key = i % 10
     hl.bind("SUPER + CTRL + " .. key, d.focus({workspace=i}))

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Internal helper for --apply and session startup. Build only from the bundled sources.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/../third_party/hyprexpo"
+version=$(pkg-config --modversion hyprland 2>/dev/null) || exit 1
+[[ $version =~ ^0\.57\.[012]$ ]] || exit 1
+pkg-config --exists 'lua >= 5.5' 'lua < 5.6' hyprland hyprgraphics pixman-1 libdrm pangocairo libinput libudev wayland-server xkbcommon
+header=$(pkg-config --variable=prefix hyprland)/hyprland/src/version.h
+commit=$(awk '$2=="GIT_COMMIT_HASH" {gsub(/"/,"",$3); print $3}' "$header")
+[[ $commit =~ ^[0-9a-f]{40}$ ]] || exit 1
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/hybrid/hyprexpo"
+key=$({ sha256sum "$header" VERSION Makefile src/*; pkg-config --modversion hyprland hyprgraphics hyprutils hyprlang hyprcursor aquamarine lua; } | sha256sum | cut -d' ' -f1)
+plugin="$cache/hyprexpo-$key.so"
+
+if [[ $1 == build && ! -s $plugin ]]; then
+    mkdir -p "$cache"
+    build=$(mktemp -d "$cache/build.XXXXXXXX")
+    trap 'rm -rf -- "$build"' EXIT
+    echo "Building bundled HyprExpo for Hyprland $version…"
+    # Build outside the checkout, even if its path contains spaces.
+    cp -R src VERSION Makefile "$build/"
+    make -s -j2 -C "$build"
+    # Never overwrite a shared object mapped into a running compositor.
+    mv -T "$build/build/hyprexpo.so" "$plugin"
+fi
+[[ -s $plugin ]] || exit 1
+[[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || exit 0
+hyprctl -j version | jq -e --arg commit "$commit" '.commit == $commit' >/dev/null || exit 1
+loaded=$(hyprctl -j plugin list)
+if jq -e 'any(.[]; .name == "hyprexpo")' <<< "$loaded" >/dev/null; then
+    exit 0
+fi
+reply=$(hyprctl plugin load "$plugin")
+if [[ $reply != ok ]]; then
+    printf 'HyprExpo: %s\n' "$reply" >&2
+    exit 1
+fi

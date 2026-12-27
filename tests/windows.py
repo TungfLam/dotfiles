@@ -64,6 +64,20 @@ with TemporaryDirectory() as tmp:
     hidden = dict(client,address="0xccc",workspace=dict(id=-4,name="special:hidden-2"),focusHistoryID=1)
     elsewhere = dict(peer,address="0xddd",workspace=dict(id=3,name="3"))
     data["clients"] = [peer,elsewhere,hidden,client]
+    with patch("pathlib.Path.home",return_value=Path(tmp)), redirect_stdout(io.StringIO()) as output:
+        wallpaper=Path(tmp)/"blue #1.jpg"
+        wallpaper.touch()
+        link=Path(tmp)/".local/share/hybrid/wallpapers/desktop"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(wallpaper)
+        data["clients"].extend([dict(peer,address="0xeee",floating=True),
+            dict(client,address="0xfff",mapped=False),
+            dict(client,address="0x123",workspace=dict(id=-3,name="special:other"))])
+        main("overview-data")
+        state=json.loads(output.getvalue())
+        assert state["wallpaper"]==wallpaper.as_uri()
+        assert [c["id"] for c in state["windows"] if c["ws"]==2]==["0xbbb","0xccc","0xabc","0xeee"]
+        data["clients"] = [peer,elsewhere,hidden,client]
     with redirect_stdout(io.StringIO()) as output:
         main("switch-data")
     items=json.loads(output.getvalue())["windows"]

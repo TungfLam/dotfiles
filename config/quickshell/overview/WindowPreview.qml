@@ -42,13 +42,13 @@ Rectangle {
         visible: status === Image.Ready && (!preview.hasContent || (!tile.miniature && !tile.hovered))
     }
     UiText {
-        visible: !preview.hasContent && !logo.visible && !tile.miniature
+        visible: !preview.hasContent && !logo.visible && tile.height>=20
         width: parent.width * .8
         anchors.centerIn: parent
         text: tile.client.app || "Window"
         horizontalAlignment: Text.AlignHCenter
         color: tile.paletteData.ink
-        font.pixelSize: 18
+        font.pixelSize: tile.miniature ? 12 : 18
     }
     Rectangle {
         visible: tile.client.hidden && !tile.miniature

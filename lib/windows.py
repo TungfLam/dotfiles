@@ -272,9 +272,16 @@ def main(cmd, *args):
         return
     if cmd == "overview-data":
         ids = {w["id"] for w in query("workspaces") if w["id"] > 0} | {n}
-        ids.update(origin(c) for c in clients if origin(c)>0)
+        clients = [c for c in clients if origin(c)>0 and c.get("mapped",True)]
+        ids.update(origin(c) for c in clients)
+        # Back to front for overlapping floating windows. The app rail remains accessible.
+        def layer(c):
+            rank = c.get("focusHistoryID",-1)
+            return bool(c.get("fullscreen")), c["floating"], -rank if rank>=0 else -sys.maxsize
+        wallpaper = Path.home()/".local/share/hybrid/wallpapers/desktop"
         print(json.dumps(dict(current=n, monitors=query("monitors"), workspaces=sorted(ids | {1,2,3,4}),
-                              nextId=max(ids | {4})+1, windows=[snapshot(c) for c in clients if origin(c)>0])))
+                              wallpaper=wallpaper.resolve().as_uri() if wallpaper.is_file() else "",
+                              nextId=max(ids | {4})+1, windows=[snapshot(c) for c in sorted(clients,key=layer)])))
     elif cmd == "move-to":
         addr, dest = args
         address(addr)
