@@ -2,6 +2,14 @@
 
 Thiết kế đã chốt cho laptop thử nghiệm chạy Arch Linux. Viết cấu hình trên Manjaro, đồng bộ qua Git và áp dụng trên Arch. Dùng Lua cho Hyprland, tách cấu hình màn hình và phần cứng từng máy khỏi phần dùng chung. Bản V11 có ảnh dựng thử bằng Qt. Các thao tác với compositor và phần cứng cần kiểm tra trên máy Arch.
 
+## Nâng cấp V12
+
+Từ V11, chạy `./update.sh` sau khi mã đã được đẩy lên Git. Không cần gói mới.
+
+- **Floating**. Thả Alt khi dùng Alt + Tab để đưa cửa sổ đã chọn lên trên cùng. Super + ← ghim vào nửa trái, sau đó Super + ↑ thu vào góc trên trái. Các hướng khác tương tự. Từ góc, đi vào trong để đổi góc, đi ra mép để mở rộng thành nửa màn hình.
+- Nếu góc đích đã có cửa sổ, hai cửa sổ đổi chỗ. Nếu góc nằm trong một cửa sổ nửa màn hình, cửa sổ cũ thu về góc còn lại. Khi chiếm cả nửa màn hình, cửa sổ cùng kích thước chuyển sang nửa đối diện nếu trống hoặc nhận vị trí cũ của cửa sổ nguồn. Các ô nhỏ hơn bên dưới vẫn giữ nguyên.
+- **Tiling**. Nhấn nhanh Super + F để phóng to và giữ Waybar. Nhấn lại để về bố cục cũ. Alt + Tab chuyển trạng thái phóng to sang cửa sổ chia ô mới chọn. Giữ Super + F đủ hai giây để vào hoặc thoát toàn màn hình, khôi phục trạng thái trước đó. Esc hủy khi đang giữ. Các cửa sổ đã ẩn bằng Super + Q vẫn được giữ riêng.
+
 ## Nâng cấp V11
 
 Trên Arch, chạy `git pull --ff-only && ./install.sh --packages && ./install.sh --apply`. Đăng xuất và đăng nhập lại một lần để Thunar khởi động với cấu hình GTK mới. Hoàn thành các thao tác sao chép tệp trước khi đăng xuất.
@@ -22,7 +30,7 @@ Alacritty chuyển màu qua 16 bước trong 800 ms khi đổi ảnh nền cùng
 
 - Alt + Tab hiển thị ngay khi danh sách cửa sổ sẵn sàng, tối đa năm thẻ một lần. Tab, Shift + Tab và phím mũi tên đổi lựa chọn. Thả Alt, Enter hoặc nhấn vào thẻ để xác nhận. Esc hủy. Cửa sổ ẩn có dấu mắt gạch chéo và chỉ hiện lại khi được chọn.
 - Con trỏ giữ nguyên vị trí khi đổi focus. Nếu trỏ ở A và Alt + Tab sang B, bạn có thể di chuột trong A mà vẫn gõ ở B. Bấm A để lấy lại focus hoặc rê sang cửa sổ khác.
-- Super + mũi tên đổi chỗ với ô chung cạnh gần nhất. Với cửa sổ nổi, mỗi bước đi 48 px theo hướng chọn, giữ kích thước và dừng ở mép vùng làm việc.
+- Super + mũi tên đổi chỗ với ô chung cạnh gần nhất. Cửa sổ nổi ghim theo nửa hoặc góc màn hình, trừ vùng dành cho Waybar.
 - Giữ Super và kéo chuột trái ít nhất 8 px. Thả giữa một cửa sổ để đổi chỗ hoặc trong 1/4 sát cạnh để chia đôi theo hướng mũi tên. Esc hoặc thả ở khoảng trống để hủy. Chỉ khi thả mới thay đổi bố cục. Với lưới có nhiều cách chia hoặc ô quá nhỏ, biểu tượng hai mũi tên báo trước thao tác đổi chỗ. Kích thước thực có thể khác khi ứng dụng giới hạn kích thước tối thiểu.
 - `./install.sh --apply` dựng HybridMist từ các hình vector trong `lib/cursors.py`. Theme có cả Hyprcursor và Xcursor, năm kích thước từ 24 đến 64 px. Cấu hình mặc định dùng 24 px. Các ứng dụng tự vẽ chuột có thể dùng hình riêng.
 
@@ -114,7 +122,8 @@ Mặc định dùng màu động và Dark Style. Khi đổi hình nền desktop,
 | Super (nhấn rồi thả) | Tổng quan, chọn cửa sổ để khôi phục, Esc để thoát |
 | Super + W / Q | Đóng / ẩn cửa sổ |
 | Alt + Tab / Alt + Shift + Tab | Duyệt cửa sổ trong workspace hiện tại, gồm cả cửa sổ ẩn |
-| Super + ← / → / ↑ / ↓ | Đổi chỗ hoặc di chuyển cửa sổ nổi |
+| Super + ← / → / ↑ / ↓ | Đổi chỗ trong Tiling hoặc ghim theo cạnh và góc trong Floating |
+| Super + F (Tiling) | Nhấn để phóng to, giữ 2 giây để toàn màn hình |
 | Super + kéo trái / phải | Xem trước bố cục hoặc di chuyển cửa sổ nổi / thay đổi kích thước |
 | Ctrl + Super + ← / → | Sang workspace liền kề, tạo nếu thiếu. Từ số 1 sang trái tạo số mới sau số lớn nhất |
 | Super + [ / ] | Xếp ô / cửa sổ nổi trên workspace hiện tại |

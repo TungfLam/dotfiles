@@ -30,7 +30,7 @@ with TemporaryDirectory() as tmp:
     item=json.loads(out.getvalue())["windows"][0]
     assert item["hidden"] and item["ws"]==2
     main("focus","0xabc")
-    assert "workspace=2" in calls[-2] and "focus(" in calls[-1]
+    assert "workspace=2" in calls[-3] and "focus(" in calls[-2] and "alter_zorder" in calls[-1]
     assert json.loads(out.getvalue())["nextId"] == 5
     for invalid in [("0xab'c", "3"), ("0xabc", "-1"), ("0xabc", "4;exit")]:
         try:
@@ -82,16 +82,61 @@ with TemporaryDirectory() as tmp:
             cmd=execute.call_args.args[0]
             assert cmd[:2]==["hyprctl","eval"]
             assert cmd[2].index("action='set'") < cmd[2].index("preselect "+direction) < cmd[2].index("action='unset'")
+    calls.clear()
     client.update(floating=True)
-    data["monitors"]=[dict(id=0,x=0,y=0,width=1280,height=720,reserved=[0,42,0,0],scale=1)]
-    main("nudge","up")
-    assert "x=12,y=54" in calls[-1]
-    main("nudge","right")
-    assert "x=60,y=54" in calls[-1]
-    client["at"]=[650,54]
-    main("nudge","right")
-    assert "x=668,y=54" in calls[-1]
-    count=len(calls)
-    client["fullscreen"]=1
-    main("nudge","left")
-    assert len(calls)==count
+    monitor=dict(id=0,x=0,y=0,width=1280,height=720,reserved=[0,42,0,0],scale=1)
+    data["monitors"]=[monitor]
+    cells=main.__globals__["grid"](monitor)
+    assert cells[-1,0]==(12,54,621,654)
+    assert cells[1,1]==(647,388,621,320)
+    rotated=main.__globals__["grid"](dict(monitor,x=-1280,width=1080,height=1920,scale=1.5,transform=1))
+    assert rotated[-1,0]==(-1268,54,621,654)
+    def put(c,key):
+        x,y,w,h=cells[key]
+        c.update(at=[x,y],size=[w,h],floating=True)
+    def plan(axis,sign):
+        return [(c["address"],r) for c,r in main.__globals__["snap_plan"](client,data["clients"],cells,axis,sign)]
+    assert plan(0,-1)==[("0xabc",cells[-1,0])]
+    put(client,(-1,0))
+    assert not plan(0,-1)
+    assert plan(1,-1)==[("0xabc",cells[-1,-1])]
+    put(client,(-1,-1))
+    put(peer,(1,0))
+    assert plan(0,1)==[("0xbbb",cells[1,1]),("0xabc",cells[1,-1])]
+    assert plan(1,-1)==[("0xabc",cells[0,-1])]
+    put(peer,(1,-1))
+    assert plan(0,1)==[("0xbbb",cells[-1,-1]),("0xabc",cells[1,-1])]
+    with patch("subprocess.run") as execute:
+        main("nudge","right")
+        code=execute.call_args.args[0][2]
+        assert code.count("window.resize")==2 and code.count("window.move")==2 and "alter_zorder" in code
+        client["fullscreen"]=1
+        main("nudge","left")
+        assert execute.call_count==1
+    client.update(fullscreen=0)
+    main("focus","0xabc","2")
+    assert "alter_zorder" in calls[-1] and "mode='top'" in calls[-1]
+    client.update(floating=False)
+    peer.update(floating=False,fullscreen=1)
+    with patch("subprocess.run") as execute:
+        main("focus","0xabc","2")
+        code=execute.call_args.args[0][2]
+        assert code.index("action='unset'") < code.index("focus(") < code.index("action='set'")
+    # Mirror the corner transitions in every direction.
+    dest = main.__globals__["destination"]
+    for x in (-1,1):
+        for y in (-1,1):
+            assert dest((x,0),1,y)==dest((0,y),0,x)==(x,y)
+            assert dest((x,y),0,-x)==(-x,y)
+            assert dest((x,y),1,-y)==(x,-y)
+            assert dest((x,y),1,y)==(0,y)
+            assert dest((x,y),0,x)==(x,0)
+    peer.update(fullscreen=0)
+    put(client,(-1,0))
+    put(peer,(1,0))
+    assert plan(0,1)==[("0xbbb",cells[-1,0]),("0xabc",cells[1,0])]
+    put(peer,(1,-1))
+    bottom=dict(peer,address="0xdef")
+    put(bottom,(1,1))
+    data["clients"].append(bottom)
+    assert plan(0,1)==[("0xabc",cells[1,0])]

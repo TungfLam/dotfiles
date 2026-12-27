@@ -80,3 +80,75 @@ hl.bind("SUPER + mouse:272", function()
     if drag.started then emit("drop") end
     drag = nil
 end, {release=true, ignore_mods=true, non_consuming=true})
+
+-- Keep tiling auto-repeat, but perform a single snap per physical press.
+for _, key in ipairs({"Left", "Right", "Up", "Down"}) do
+    local pressed = false
+    local command = hl.dsp.exec_cmd("$HOME/.local/bin/desk nudge "..key:lower())
+    hl.bind("SUPER + "..key, function()
+        local win = hl.get_active_window()
+        if not win or (pressed and win.floating) then return end
+        pressed = true
+        hl.dispatch(command)
+    end, {repeating=true})
+    hl.bind("SUPER + "..key, function() pressed = false end,
+        {release=true, ignore_mods=true, non_consuming=true})
+end
+
+-- A short chord maximizes on release. The deadline consumes the chord once.
+local pending, restore = nil, {}
+local function target()
+    local win = hl.get_active_window()
+    if not win or win.floating or not win.workspace then return end
+    return win
+end
+local function valid(press)
+    local win = target()
+    return win and win.address == press.address and win.workspace.id == press.workspace
+        and not hl.is_key_down("Escape")
+end
+local function finish(hold)
+    local press = pending
+    pending = nil
+    if not press or not valid(press) then return end
+    local state = target().fullscreen
+    local function change(mode, action)
+        hl.dispatch(hl.dsp.window.fullscreen({mode=mode,action=action}))
+    end
+    if state == 2 then
+        if hold then
+            change("fullscreen", "unset")
+            if restore[press.address] then change("maximized", "set") end
+            restore[press.address] = nil
+        end
+    elseif hold then
+        restore[press.address] = state == 1 or nil
+        change("fullscreen", "set")
+    else
+        change("maximized", "toggle")
+    end
+end
+local guard
+guard = hl.timer(function()
+    if not pending then guard:set_enabled(false); return end
+    if not valid(pending) then pending = nil
+    elseif not (hl.is_key_down("Super_L") or hl.is_key_down("Super_R")) then finish(false) end
+end, {timeout=16, type="repeat"})
+guard:set_enabled(false)
+hl.bind("SUPER + F", function()
+    local win = target()
+    if not win or pending then return end
+    local press = {address=win.address, workspace=win.workspace.id}
+    pending = press
+    guard:set_enabled(true)
+    press.deadline = hl.timer(function()
+        if pending == press then
+            guard:set_enabled(false)
+            finish(hl.is_key_down("Super_L") or hl.is_key_down("Super_R"))
+        end
+    end, {timeout=2000, type="oneshot"})
+end)
+hl.bind("SUPER + F", function()
+    guard:set_enabled(false)
+    finish(false)
+end, {release=true, ignore_mods=true, non_consuming=true})

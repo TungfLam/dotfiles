@@ -66,6 +66,91 @@ def swap(source, target):
     dispatch("window.swap({window=%s,target=%s})" % (address(source), address(target)))
 
 
+def grid(m):
+    """Index halves and corners by direction. Zero spans the whole axis."""
+    dims = [m["width"], m["height"]]
+    if m.get("transform", 0) % 2:
+        dims.reverse()
+    reserved = m.get("reserved", [0]*4)
+    axes = []
+    for i, axis in enumerate("xy"):
+        start = m[axis]+reserved[i]+12
+        length = round(dims[i]/m["scale"])-reserved[i]-reserved[i+2]-24
+        if length < 16:
+            return {}
+        # 10 px inner gap plus two 2 px borders.
+        first = (length-14)//2
+        axes.append({-1:(start,first), 0:(start,length), 1:(start+first+14,length-first-14)})
+    return {(x,y):(left,top,w,h) for x,(left,w) in axes[0].items()
+            for y,(top,h) in axes[1].items() if x or y}
+
+
+def slot(rect, cells):
+    return next((k for k,r in cells.items() if all(abs(a-b)<=5 for a,b in zip(rect,r))), (0,0))
+
+
+def destination(current, axis, sign):
+    result = list(current)
+    if current[axis]==sign:
+        result[1-axis] = 0
+    result[axis] = sign
+    return tuple(result)
+
+
+def snap_plan(client, clients, cells, axis, sign):
+    def rectangle(c):
+        return (*c["at"], *c["size"])
+    source = slot(rectangle(client),cells)
+    target = destination(source,axis,sign)
+    if target==source:
+        return []
+    occupied = {}
+    for other in sorted(clients,key=lambda c:c.get("focusHistoryID",99999)):
+        if (other["address"]!=client["address"] and other["floating"] and not other.get("fullscreen")
+                and other["monitor"]==client["monitor"] and visible(other,origin(client))):
+            key = slot(rectangle(other),cells)
+            if key!=(0,0):
+                occupied.setdefault(key,other)
+    changes = []
+    if target in occupied:
+        replacement = rectangle(client)
+        if 0 in target:
+            opposite = tuple(-v for v in target)
+            if not any(k[axis]==opposite[axis] for k in occupied):
+                replacement = cells[opposite]
+        changes.append((occupied[target],replacement))
+    elif 0 not in target:
+        x,y = target
+        for half, remaining in [((x,0),(x,-y)), ((0,y),(-x,y))]:
+            if half in occupied:
+                changes.append((occupied[half],cells[remaining]))
+                break
+    changes.append((client,cells[target]))
+    return changes
+
+
+def batch(commands):
+    if commands:
+        code = ";".join("hl.dispatch(hl.dsp."+cmd+")" for cmd in commands)
+        sp.run(["hyprctl","eval",code],check=True)
+
+
+def snap(client, clients, axis, sign):
+    monitor = next((m for m in query("monitors") if m["id"]==client["monitor"]),None)
+    cells = grid(monitor) if monitor else {}
+    if not cells:
+        return
+    commands = []
+    for window,(x,y,w,h) in snap_plan(client,clients,cells,axis,sign):
+        addr = address(window["address"])
+        commands.extend([f"window.resize({{window={addr},x={w:d},y={h:d},relative=false}})",
+                         f"window.move({{window={addr},x={x:d},y={y:d},relative=false}})"])
+    if commands:
+        addr = address(client["address"])
+        commands.extend([f"focus({{window={addr}}})",f"window.alter_zorder({{window={addr},mode='top'}})"])
+        batch(commands)
+
+
 def nudge(direction, client, clients, n):
     if not client or not visible(client, n) or client.get("fullscreen"):
         return
@@ -73,20 +158,7 @@ def nudge(direction, client, clients, n):
     pos = list(client["at"])
     size = client["size"]
     if client["floating"]:
-        monitor = next((m for m in query("monitors") if m["id"] == client["monitor"]), None)
-        if not monitor:
-            return
-        dims = [monitor["width"], monitor["height"]]
-        if monitor.get("transform", 0) % 2:
-            dims.reverse()
-        reserved = monitor.get("reserved", [0]*4)
-        start = monitor["xy"[axis]] + reserved[axis] + 12
-        end = (monitor["xy"[axis]] + round(dims[axis]/monitor["scale"]) -
-               reserved[axis+2] - size[axis] - 12)
-        step = pos[axis] + sign*48
-        pos[axis] = start if step <= start+12 else max(start, end) if step >= end-12 else step
-        return dispatch("window.move({window=%s,x=%d,y=%d,relative=false})" %
-                        (address(client["address"]), *pos))
+        return snap(client,clients,axis,sign)
     # Project onto the adjacent edge. Prefer shared edges to diagonal jumps.
     cross = 1-axis
     candidates = []
@@ -115,14 +187,14 @@ def drop(clients, n, source, target, zone):
     side = {"left":"l","right":"r","top":"u","bottom":"d"}[zone]
     src, dst = address(source), address(target)
     # A single event-loop turn prevents pointer focus from stealing the split.
-    batch = [
+    commands = [
         "window.float({window=%s,action='set'})" % src,
         "focus({window=%s})" % dst,
         "layout('preselect %s')" % side,
         "window.float({window=%s,action='unset'})" % src,
         "focus({window=%s})" % src,
     ]
-    sp.run(["hyprctl", "eval", ";".join("hl.dispatch(hl.dsp."+cmd+")" for cmd in batch)], check=True)
+    batch(commands)
 
 
 def shell_running():
@@ -182,14 +254,11 @@ def main(cmd, *args):
         else:
             target = n + (1 if cmd=="right" else -1)
         return dispatch("focus({workspace=%d})" % number(target))
-    clients = query("clients")
     if cmd == "nudge":
         with open(root / "nudge.lock", "w") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                return
-            return nudge(args[0], query("activewindow"), clients, n)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return nudge(args[0], query("activewindow"), query("clients"), n)
+    clients = query("clients")
     if cmd == "drop":
         return drop(clients, n, *args)
     if cmd in ("switch-data", "cycle"):
@@ -233,7 +302,17 @@ def main(cmd, *args):
         if client and origin(client)>0:
             if client["workspace"]["id"]<0:
                 move(client, origin(client))
-            dispatch("focus({window=%s})" % address(args[0]))
+            addr = address(args[0])
+            maximized = next((c for c in clients if visible(c,n) and c.get("fullscreen")==1
+                              and c["address"]!=args[0] and not c["floating"]), None)
+            if maximized and not client["floating"] and origin(client)==n:
+                batch(["window.fullscreen({window=%s,mode='maximized',action='unset'})" % address(maximized["address"]),
+                       f"focus({{window={addr}}})",
+                       f"window.fullscreen({{window={addr},mode='maximized',action='set'}})"])
+            else:
+                dispatch("focus({window=%s})" % addr)
+                if client["floating"] or mode(origin(client)).exists():
+                    dispatch("window.alter_zorder({window=%s,mode='top'})" % addr)
     elif cmd == "hide":
         client = query("activewindow")
         if client and visible(client,n):

@@ -36,7 +36,4 @@ end
 for key, action in pairs({MonBrightnessUp="raise", MonBrightnessDown="lower"}) do
     hl.bind("XF86"..key, d.exec_cmd("swayosd-client --brightness "..action), {repeating=true})
 end
-for _, key in ipairs({"Left", "Right", "Up", "Down"}) do
-    hl.bind("SUPER + "..key, d.exec_cmd("$HOME/.local/bin/desk nudge "..key:lower()), {repeating=true})
-end
 require("gestures")
