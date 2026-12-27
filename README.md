@@ -8,7 +8,7 @@ Từ V11, chạy `./update.sh` sau khi mã đã được đẩy lên Git. Không
 
 - **Floating**. Thả Alt khi dùng Alt + Tab để đưa cửa sổ đã chọn lên trên cùng. Super + ← ghim vào nửa trái, sau đó Super + ↑ thu vào góc trên trái. Các hướng khác tương tự. Từ góc, đi vào trong để đổi góc, đi ra mép để mở rộng thành nửa màn hình.
 - Nếu góc đích đã có cửa sổ, hai cửa sổ đổi chỗ. Nếu góc nằm trong một cửa sổ nửa màn hình, cửa sổ cũ thu về góc còn lại. Khi chiếm cả nửa màn hình, cửa sổ cùng kích thước chuyển sang nửa đối diện nếu trống hoặc nhận vị trí cũ của cửa sổ nguồn. Các ô nhỏ hơn bên dưới vẫn giữ nguyên.
-- **Tiling**. Nhấn nhanh Super + F để phóng to và giữ Waybar. Nhấn lại để về bố cục cũ. Alt + Tab chuyển trạng thái phóng to sang cửa sổ chia ô mới chọn. Giữ Super + F đủ hai giây để vào hoặc thoát toàn màn hình, khôi phục trạng thái trước đó. Esc hủy khi đang giữ. Các cửa sổ đã ẩn bằng Super + Q vẫn được giữ riêng.
+- **Tiling và Floating**. Nhấn nhanh Super + F để phóng to và giữ Waybar. Nhấn lại để về bố cục cũ. Trong Tiling, Alt + Tab chuyển trạng thái phóng to sang cửa sổ chia ô mới chọn. Giữ Super + F đủ một giây để vào hoặc thoát toàn màn hình, khôi phục trạng thái trước đó. Esc hủy khi đang giữ. Các cửa sổ đã ẩn bằng Super + Q vẫn được giữ riêng.
 
 ## Nâng cấp V11
 
@@ -123,7 +123,7 @@ Mặc định dùng màu động và Dark Style. Khi đổi hình nền desktop,
 | Super + W / Q | Đóng / ẩn cửa sổ |
 | Alt + Tab / Alt + Shift + Tab | Duyệt cửa sổ trong workspace hiện tại, gồm cả cửa sổ ẩn |
 | Super + ← / → / ↑ / ↓ | Đổi chỗ trong Tiling hoặc ghim theo cạnh và góc trong Floating |
-| Super + F (Tiling) | Nhấn để phóng to, giữ 2 giây để toàn màn hình |
+| Super + F (Tiling và Floating) | Nhấn để phóng to, giữ 1 giây để toàn màn hình |
 | Super + kéo trái / phải | Xem trước bố cục hoặc di chuyển cửa sổ nổi / thay đổi kích thước |
 | Ctrl + Super + ← / → | Sang workspace liền kề, tạo nếu thiếu. Từ số 1 sang trái tạo số mới sau số lớn nhất |
 | Super + [ / ] | Xếp ô / cửa sổ nổi trên workspace hiện tại |

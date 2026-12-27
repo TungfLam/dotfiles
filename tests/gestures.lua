@@ -61,7 +61,7 @@ assert(#events==14)
 keys.Super_L=true
 local press,release=binds["SUPER + F"],binds["SUPER + F:up"]
 press(); release()
-assert(events[15]=="maximized:toggle" and timers[3].opts.timeout==2000)
+assert(events[15]=="maximized:toggle" and timers[3].opts.timeout==1000)
 active.fullscreen=1
 press(); timers[3].call(); timers[4].call(); release()
 assert(#events==16 and events[16]=="fullscreen:set")
@@ -72,8 +72,6 @@ active.fullscreen=0
 press(); keys.Escape=true; timers[2].call(); keys.Escape=false; release()
 press(); active.workspace.id=2; release()
 press(); active.address="0xbb"; release()
-active.floating=true
-press(); release()
 assert(#events==18)
 -- Fullscreen from ordinary tiling must not restore a previous maximization.
 active.floating=false
@@ -84,3 +82,16 @@ assert(#events==20 and events[19]=="fullscreen:set" and events[20]=="fullscreen:
 active.fullscreen=0
 press(); active=nil; timers[2].call(); release()
 assert(#events==20)
+
+-- Floating windows share the tap/hold deadline and restore maximized state.
+active={floating=true,address="0xdef",workspace={id=2},fullscreen=0}
+press(); release()
+assert(events[21]=="maximized:toggle")
+active.fullscreen=1
+press()
+assert(timers[#timers].opts.timeout==1000)
+timers[#timers].call(); release()
+assert(#events==22 and events[22]=="fullscreen:set")
+active.fullscreen=2
+press(); timers[#timers].call(); release()
+assert(#events==24 and events[23]=="fullscreen:unset" and events[24]=="maximized:set")

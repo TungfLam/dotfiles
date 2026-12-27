@@ -99,7 +99,7 @@ end
 local pending, restore = nil, {}
 local function target()
     local win = hl.get_active_window()
-    if not win or win.floating or not win.workspace then return end
+    if not win or not win.workspace then return end
     return win
 end
 local function valid(press)
@@ -146,7 +146,7 @@ hl.bind("SUPER + F", function()
             guard:set_enabled(false)
             finish(hl.is_key_down("Super_L") or hl.is_key_down("Super_R"))
         end
-    end, {timeout=2000, type="oneshot"})
+    end, {timeout=1000, type="oneshot"})
 end)
 hl.bind("SUPER + F", function()
     guard:set_enabled(false)
