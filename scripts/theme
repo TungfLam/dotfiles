@@ -15,7 +15,8 @@ if [[ $mode == light ]]; then touch light; else rm -f light; fi
 base='#1e2029'  ink='#cdd6f4' accent='#cba6f7'
 if [[ $mode == light ]]; then base='#dce1e9' ink='#363d50' accent='#7556a8'; fi
 rm -f palette
-if [[ ! -f static && -s wallpaper ]] && command -v matugen >/dev/null && matugen image "$(cat wallpaper)" -m "$mode" >&2 &&
+if [[ ! -f static && -s wallpaper ]] && command -v matugen >/dev/null &&
+   matugen image "$(cat wallpaper)" -m "$mode" --source-color-index 0 </dev/null >&2 &&
    [[ -s palette ]] && grep -Eq '^#[[:xdigit:]]{6}( #[[:xdigit:]]{6}){2}$' palette; then
   read -r base ink accent <<< "$(cat palette)"
 fi

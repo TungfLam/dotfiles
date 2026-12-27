@@ -37,12 +37,13 @@ with tempfile.TemporaryDirectory() as folder:
         path.write_text("#!/bin/bash\n"+body)
         path.chmod(0o755)
     stub("awww",'echo "$*" >> "$HOME/actions"')
-    stub("matugen",'printf "#111121 #fefefe #aabbcc" > palette')
+    stub("matugen",'[[ $5 == --source-color-index && $6 == 0 ]] || exit 1; printf "#111121 #fefefe #aabbcc" > palette')
     def walls(*args):
         output=sp.check_output(["scripts/desk","walls",*args],env=env)
         return json.loads(output) if output else None
 
     walls("init")
+    assert (root/".cache/hybrid/palette").read_text()=="#111121 #fefefe #aabbcc"
     rows=walls("list")["items"]
     assert len(rows)==5 and all(i["thumb"].startswith("file:") for i in rows)
     assert any(i["desktop"] and i["lock"] and "gargantua" in i["path"] for i in rows)

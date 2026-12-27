@@ -19,8 +19,11 @@ TYPES = {
 
 def install():
     import gi
-    gi.require_version("Gio", "2.0")
-    from gi.repository import Gio
+    try:
+        gi.require_version("GioUnix", "2.0")
+        from gi.repository.GioUnix import DesktopAppInfo
+    except (ValueError, ImportError):
+        from gi.repository.Gio import DesktopAppInfo
     import shutil
     home = Path.home()
     apps = home/".local/share/applications"
@@ -41,7 +44,7 @@ Exec="{exe}" view {kind} %f
 NoDisplay=true
 MimeType={types.replace(' ', ';')};
 """)
-        app = Gio.DesktopAppInfo.new_from_filename(str(path))
+        app = DesktopAppInfo.new_from_filename(str(path))
         if app is None:
             raise RuntimeError(f"Cannot load {path}")
         for mime in types.split():
