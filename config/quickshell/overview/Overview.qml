@@ -26,7 +26,7 @@ PanelWindow {
             workspaces: [],
             windows: [],
             monitors: [],
-            nextId: 5
+            nextId: 10
         })
     property int selected: 0
     readonly property var stageItem: stage
@@ -143,7 +143,7 @@ PanelWindow {
         caption = null
         snapshot=data
         if (first || !spaces.includes(selected)) selected=data.current
-        if (first) opening.restart()
+        if (first) grid.zoomFrom(data.current)
     }
     function targetAt(i) {
         return i===thumbs.count ? add : thumbs.itemAt(i)
@@ -221,7 +221,7 @@ PanelWindow {
     Rectangle {
         id: stage
         anchors.fill: parent
-        color: Qt.alpha(ThemeReader.theme.base,.94)
+        color: "#000000"
         opacity: panel.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140 } }
         property bool meta: false
@@ -276,10 +276,22 @@ PanelWindow {
             width: columns*(cellW+gap)-gap
             height: rows*(cellH+gap)-gap
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: -22
+            property real progress: 1
+            property point offset
+            property real initialScale: 1
+            function zoomFrom(number) {
+                const tile=thumbs.itemAt(panel.snapshot.workspaces.indexOf(number))
+                if (!tile || tile.width<=0) return
+                initialScale=stage.width/tile.width
+                offset=Qt.point(width/2-tile.x-tile.width/2,height/2-tile.y-tile.height/2)
+                opening.restart()
+            }
+            scale: 1+(initialScale-1)*(1-progress)
+            anchors.horizontalCenterOffset: offset.x*initialScale*(1-progress)
+            anchors.verticalCenterOffset: offset.y*initialScale*(1-progress)-22*progress
             NumberAnimation {
-                id: opening; target: grid; property: "scale"
-                from: 1.105; to: 1; duration: 175; easing.type: Easing.OutCubic
+                id: opening; target: grid; property: "progress"
+                from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic
             }
             Repeater {
                 id: thumbs

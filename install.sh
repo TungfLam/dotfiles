@@ -105,6 +105,7 @@ if [[ $mode == --apply ]]; then
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     "$PWD/scripts/desk" shell >/dev/null 2>&1 &
     hyprctl reload
+    "$PWD/scripts/desk" restore-hidden
     hyprctl setcursor HybridMist 24 || echo 'Cursor will update on next login' >&2
     errors=$(hyprctl configerrors)
     if [[ -n $errors ]]; then

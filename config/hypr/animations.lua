@@ -8,3 +8,7 @@ end
 hl.curve("hybridSlide", {type="bezier", points={{0.25,0.30},{0.55,1}}})
 hl.animation({leaf="workspaces", enabled=true, speed=1.6, bezier="hybridSlide", style="slide"})
 hl.animation({leaf="border", enabled=true, speed=8, bezier="hybridSlide"})
+
+-- HyprExpo shares the zoom curve with monitor zoom, independent of window movement.
+hl.curve("hybridExpo", {type="bezier", points={{0.18,0.65},{0.32,1}}})
+hl.animation({leaf="zoomFactor", enabled=true, speed=2.8, bezier="hybridExpo"})

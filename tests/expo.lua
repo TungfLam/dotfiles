@@ -16,12 +16,13 @@ hl = {
 package.loaded.gestures = true
 dofile("config/hypr/keys.lua")
 local shell = "$HOME/.local/bin/desk overview"
-assert(binds["SUPER + G"] == shell and not next(rules))
+assert(not binds["SUPER + Q"])
+assert(binds["SUPER + G"] == shell and rules["9"] and not rules["10"])
 binds["Super_L:up"]()
 assert(commands[1] == shell)
 hl.plugin = {hyprexpo={expo=hl.dispatch}}
 dofile("config/hypr/keys.lua")
-assert(rules["1"] and rules["4"])
+for i=1,9 do assert(rules[tostring(i)]) end
 binds["Super_R:up"]()
 assert(commands[2] == "toggle" and #commands == 2)
 hl.plugin.hyprexpo.expo = function() error("unavailable") end

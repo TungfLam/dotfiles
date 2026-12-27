@@ -171,7 +171,7 @@ Window {
                 item.commit()
                 item.acceptSnapshot({windows:windows,current:1,active:"0x0"})
                 item.commit()
-                if (item.shown || item.sent.length!==1 || item.sent[0][2]!=="0x1") Qt.exit(25)
+                if (item.shown || item.mapped || item.sent.length!==1 || item.sent[0][2]!=="0x1") Qt.exit(25)
                 item.step(-1)
                 item.acceptSnapshot({windows:windows,current:1,active:"0x0"})
                 if (item.selected!==5) Qt.exit(18)
@@ -204,12 +204,12 @@ Window {
                     at:[[12,12],[773,12],[773,463],[12,12],[12,12],[80,60],[630,300]][i],
                     size:[[747,888],[735,437],[735,437],[750,440],[1496,888],[950,650],[810,540]][i],monitor:1
                 }))
-                item.acceptSnapshot({windows:windows,current:1,workspaces:[1,2,3,4],nextId:5,wallpaper:PHOTO,
+                item.acceptSnapshot({windows:windows,current:1,workspaces:[1,2,3,4,5,6,7,8,9],nextId:10,wallpaper:PHOTO,
                     monitors:[{id:1,x:0,y:0,width:1520,height:912,scale:1}]})
                 item.navigate(1,0)
                 if (item.selected!==2 || item.clients.length!==1) Qt.exit(3)
                 item.navigate(0,1)
-                if (item.selected!==4) Qt.exit(41)
+                if (item.selected!==5 || item.columns!==3) Qt.exit(41)
                 item.navigate(-1,0)
                 item.navigate(0,-1)
                 if (item.selected!==1 || item.clients.length!==4) Qt.exit(4)
@@ -260,8 +260,8 @@ Window {
                     if (panel.destination!==0) {Qt.exit(8);return}
                     panel.drop()
                     if (panel.busy) Qt.exit(42)
-                    panel.dragTo(source,center(4))
-                    if (panel.destination!==5) Qt.exit(43)
+                    panel.dragTo(source,center(9))
+                    if (panel.destination!==10) Qt.exit(43)
                     panel.cancelDrag()
                     const first=panel.targetAt(0), target=panel.targetAt(2)
                     driver.mouseMove(first,first.width-26,20)

@@ -1,6 +1,5 @@
 local d = hl.dsp
 for key, cmd in pairs({
-    ["SUPER + Q"]="hide",
     ["SUPER + CTRL + Left"]="left", ["SUPER + CTRL + Right"]="right",
     ["SUPER + bracketleft"]="tile", ["SUPER + bracketright"]="float",
     ["SUPER + KP_Multiply"]="shutdown",
@@ -21,15 +20,15 @@ hl.bind("SUPER + space", d.exec_cmd("fcitx5-remote -t"))
 local function expo()
     return hl.plugin and hl.plugin.hyprexpo and hl.plugin.hyprexpo.expo
 end
+for i = 1, 9 do
+    hl.workspace_rule({workspace=tostring(i), persistent=true})
+end
 if expo() then
-    for i = 1, 4 do
-        hl.workspace_rule({workspace=tostring(i), persistent=true})
-    end
     hl.config({plugin={hyprexpo={
         dynamic_grid=1, skip_empty=0, fill_gaps=0, mru_sort=0,
-        gaps_in=10, gaps_out=24, tile_rounding=10, border_width=2,
-        wallpaper_bg=1, drag_drop_enable=1, number_key_mode="workspace",
-        label_text_mode="id", label_position="top-left", label_size=24,
+        gaps_in=6, gaps_out=10, tile_rounding=8, border_width=2,
+        wallpaper_bg=0, bg_col="rgb(000000)", animate_entry=0, drag_drop_enable=1, number_key_mode="workspace",
+        label_text_mode="id", label_position="center", label_font_size=30, label_font_bold=1, label_bg_shape="circle",
         keynav_enable=1, gesture_fingers=3, gesture_direction="up"
     }}})
     hl.define_submap("hyprexpo", function()

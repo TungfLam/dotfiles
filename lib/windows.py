@@ -58,8 +58,7 @@ def switch_order(clients, n, active):
     def rank(c):
         history = c.get("focusHistoryID", -1)
         return (c["address"] != active, history if history >= 0 else sys.maxsize, c["address"])
-    return sorted((c for c in clients if origin(c) == n and c.get("mapped", True)
-                   and (visible(c, n) or c["workspace"]["id"] < 0)), key=rank)
+    return sorted((c for c in clients if visible(c, n)), key=rank)
 
 
 def swap(source, target):
@@ -135,6 +134,11 @@ def batch(commands):
         sp.run(["hyprctl","eval",code],check=True)
 
 
+def raise_and_focus(addr):
+    # alter_zorder simulates pointer motion. Set keyboard focus last, in the same turn.
+    return [f"window.alter_zorder({{window={addr},mode='top'}})", f"focus({{window={addr}}})"]
+
+
 def snap(client, clients, axis, sign):
     monitor = next((m for m in query("monitors") if m["id"]==client["monitor"]),None)
     cells = grid(monitor) if monitor else {}
@@ -147,7 +151,7 @@ def snap(client, clients, axis, sign):
                          f"window.move({{window={addr},x={x:d},y={y:d},relative=false}})"])
     if commands:
         addr = address(client["address"])
-        commands.extend([f"focus({{window={addr}}})",f"window.alter_zorder({{window={addr},mode='top'}})"])
+        commands.extend(raise_and_focus(addr))
         batch(commands)
 
 
@@ -245,6 +249,21 @@ def watch():
 def main(cmd, *args):
     if cmd == "watch":
         return watch()
+    if cmd == "restore-hidden":
+        # Retire only special workspaces created by the former Super+Q shortcut.
+        restored = set()
+        for client in query("clients"):
+            if client["workspace"]["id"] < 0 and origin(client)>0 and client.get("mapped", True):
+                target = number(origin(client))
+                move(client, target, silent=True)
+                restored.add(target)
+        if restored:
+            current = query("activeworkspace")["id"]
+            if current in restored and not query("activewindow").get("address"):
+                candidates = switch_order(query("clients"), current, "")
+                if candidates:
+                    main("focus", candidates[0]["address"], str(current))
+        return
     n = number(query("activeworkspace")["id"])
     if cmd in ("left", "right", "workspace"):
         if cmd == "workspace":
@@ -273,15 +292,16 @@ def main(cmd, *args):
     if cmd == "overview-data":
         ids = {w["id"] for w in query("workspaces") if w["id"] > 0} | {n}
         clients = [c for c in clients if origin(c)>0 and c.get("mapped",True)]
+        ids.update(range(1, 10))
         ids.update(origin(c) for c in clients)
         # Back to front for overlapping floating windows. The app rail remains accessible.
         def layer(c):
             rank = c.get("focusHistoryID",-1)
             return bool(c.get("fullscreen")), c["floating"], -rank if rank>=0 else -sys.maxsize
         wallpaper = Path.home()/".local/share/hybrid/wallpapers/desktop"
-        print(json.dumps(dict(current=n, monitors=query("monitors"), workspaces=sorted(ids | {1,2,3,4}),
+        print(json.dumps(dict(current=n, monitors=query("monitors"), workspaces=sorted(ids),
                               wallpaper=wallpaper.resolve().as_uri() if wallpaper.is_file() else "",
-                              nextId=max(ids | {4})+1, windows=[snapshot(c) for c in sorted(clients,key=layer)])))
+                              nextId=max(ids)+1, windows=[snapshot(c) for c in sorted(clients,key=layer)])))
     elif cmd == "move-to":
         addr, dest = args
         address(addr)
@@ -304,7 +324,7 @@ def main(cmd, *args):
                 apply(client,n)
     elif cmd == "focus":
         client = next((c for c in clients if c["address"]==args[0]),None)
-        if len(args)>1 and (not client or n != number(args[1]) or origin(client) != n):
+        if len(args)>1 and (not client or n != number(args[1]) or not visible(client, n)):
             return
         if client and origin(client)>0:
             if client["workspace"]["id"]<0:
@@ -316,14 +336,10 @@ def main(cmd, *args):
                 batch(["window.fullscreen({window=%s,mode='maximized',action='unset'})" % address(maximized["address"]),
                        f"focus({{window={addr}}})",
                        f"window.fullscreen({{window={addr},mode='maximized',action='set'}})"])
+            elif client["floating"] or mode(origin(client)).exists():
+                batch(raise_and_focus(addr))
             else:
                 dispatch("focus({window=%s})" % addr)
-                if client["floating"] or mode(origin(client)).exists():
-                    dispatch("window.alter_zorder({window=%s,mode='top'})" % addr)
-    elif cmd == "hide":
-        client = query("activewindow")
-        if client and visible(client,n):
-            move(client, "'special:hidden-%d'" % n, True)
 
 if __name__ == "__main__":
     root = Path(os.environ["XDG_RUNTIME_DIR"]) / "hypr" / os.environ["HYPRLAND_INSTANCE_SIGNATURE"] / "hybrid"

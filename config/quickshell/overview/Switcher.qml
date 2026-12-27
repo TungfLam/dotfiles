@@ -65,6 +65,8 @@ PopupFrame {
         const window = windows[selected]
         if (!window) return
         cancel()
+        // Release the layer surface before handing focus to the selected client.
+        mapped = false
         Quickshell.execDetached([desk,"focus",window.id,String(current)])
     }
     function cancel() {
@@ -105,7 +107,7 @@ PopupFrame {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (["activewindowv2","closewindow","openwindow","movewindowv2","workspacev2","focusedmon","windowtitlev2"].includes(event.name)) panel.invalidate()
+            if (["activewindowv2","closewindow","openwindow","movewindowv2","changefloatingmode","fullscreen","workspacev2","focusedmon","windowtitlev2"].includes(event.name)) panel.invalidate()
             if (!panel.active) return
             if (event.name === "workspacev2") panel.cancel()
             if (event.name !== "closewindow") return

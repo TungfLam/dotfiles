@@ -8,7 +8,7 @@
   "modules-left": ["hyprland/workspaces", "custom/wallpaper", "custom/meter"],
   "modules-center": ["clock"],
   "modules-right": ["network#rate", "custom/record", "custom/notification", "tray", "custom/wifi", "custom/bt", "wireplumber", "battery", "custom/control"],
-  "hyprland/workspaces": {"format": "{icon}", "format-icons": {"active": "●", "default": "●", "empty": "○", "persistent": "●", "urgent": "●"}, "persistent-workspaces": {"*": 4}, "on-click": "activate", "disable-scroll": false, "tooltip": true, "tooltips": {"default": "Workspace {id}", "active": "Workspace {id}", "empty": "Workspace {id}"}},
+  "hyprland/workspaces": {"format": "{icon}", "format-icons": {"active": "●", "default": "●", "empty": "○", "persistent": "●", "urgent": "●"}, "persistent-workspaces": {"*": 9}, "on-click": "activate", "disable-scroll": false, "tooltip": true, "tooltips": {"default": "Workspace {id}", "active": "Workspace {id}", "empty": "Workspace {id}"}},
   "custom/record": {"exec": "~/.local/bin/desk status", "interval": 1, "hide-empty-text": true, "on-click": "~/.local/bin/desk stop"},
   "custom/notification": {"exec": "swaync-client -c", "interval": 3, "format": "  {}", "on-click": "swaync-client -t", "on-click-right": "swaync-client -d"},
   "tray": {"spacing": 8, "icon-size": 14},

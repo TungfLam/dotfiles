@@ -1,4 +1,5 @@
 import runpy
+from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from contextlib import redirect_stdout
@@ -21,17 +22,29 @@ with TemporaryDirectory() as tmp:
     main("tile")
     assert (Path(tmp)/"floating-2").exists()
     data["activeworkspace"]["id"]=2
-    main("hide")
-    assert "special:hidden-2" in calls[-1] and "follow=false" in calls[-1]
     client["workspace"]=dict(id=-99,name="special:hidden-2")
+    data["clients"].append(dict(client,address="0xdef",workspace=dict(id=-88,name="special:other")))
+    calls.clear()
+    main("restore-hidden")
+    assert calls==["window.move({window='address:0xabc',workspace=2,follow=false})"]
+    data["clients"].pop()
+    # Restoring the last hidden window must leave a target for Super+arrows.
+    data["activewindow"]={}
+    restored=dict(client,workspace=dict(id=2,name="2"),floating=True)
+    with patch.dict(main.__globals__,dispatch=lambda cmd: data.update(clients=[restored])), patch("subprocess.run") as execute:
+        main("restore-hidden")
+        assert "focus({window='address:0xabc'})" in execute.call_args.args[0][2]
+    data.update(clients=[client],activewindow=client)
     out=io.StringIO()
     with redirect_stdout(out):
         main("overview-data")
     item=json.loads(out.getvalue())["windows"][0]
     assert item["hidden"] and item["ws"]==2
-    main("focus","0xabc")
-    assert "workspace=2" in calls[-3] and "focus(" in calls[-2] and "alter_zorder" in calls[-1]
-    assert json.loads(out.getvalue())["nextId"] == 5
+    with patch("subprocess.run") as execute:
+        main("focus","0xabc")
+        assert "workspace=2" in calls[-1] and "alter_zorder" in execute.call_args.args[0][2]
+    assert json.loads(out.getvalue())["workspaces"] == list(range(1,10))
+    assert json.loads(out.getvalue())["nextId"] == 10
     for invalid in [("0xab'c", "3"), ("0xabc", "-1"), ("0xabc", "4;exit")]:
         try:
             main("move-to", *invalid)
@@ -49,7 +62,12 @@ with TemporaryDirectory() as tmp:
         main("overview-data")
     state = json.loads(output.getvalue())
     assert not state["windows"][0]["hidden"] and state["windows"][0]["ws"] == 5
-    assert state["nextId"] == 6 and state["current"] == 2
+    assert state["nextId"] == 10 and state["current"] == 2
+    data["workspaces"].append({"id":10})
+    with redirect_stdout(io.StringIO()) as output:
+        main("overview-data")
+    assert json.loads(output.getvalue())["nextId"] == 11
+    data["workspaces"].pop()
     try:
         main("move-to","0xabc","3")
         raise AssertionError("ignored failed dispatch")
@@ -57,7 +75,6 @@ with TemporaryDirectory() as tmp:
         pass
 
     # Duplicate titles and hidden windows stay distinct. Exclude other workspaces.
-    from unittest.mock import patch
     client.update(at=[12,54], size=[600,540],monitor=0,focusHistoryID=0)
     client["workspace"]=dict(id=2,name="2")
     peer = dict(client,address="0xbbb",at=[626,54],focusHistoryID=3)
@@ -81,7 +98,7 @@ with TemporaryDirectory() as tmp:
     with redirect_stdout(io.StringIO()) as output:
         main("switch-data")
     items=json.loads(output.getvalue())["windows"]
-    assert [w["id"] for w in items]==["0xabc","0xccc","0xbbb"] and items[1]["hidden"]
+    assert [w["id"] for w in items]==["0xabc","0xbbb"]
     calls.clear()
     main("focus","0xccc","3")
     main("nudge","left")
@@ -128,8 +145,12 @@ with TemporaryDirectory() as tmp:
         main("nudge","left")
         assert execute.call_count==1
     client.update(fullscreen=0)
-    main("focus","0xabc","2")
-    assert "alter_zorder" in calls[-1] and "mode='top'" in calls[-1]
+    with patch("subprocess.run") as execute:
+        main("focus","0xabc","2")
+        code=execute.call_args.args[0][2]
+        assert code.index("mode='top'") < code.index("focus(") and code.count("address:0xabc")==2
+        main("focus","0xccc","2")
+        assert execute.call_count==1
     client.update(floating=False)
     peer.update(floating=False,fullscreen=1)
     with patch("subprocess.run") as execute:

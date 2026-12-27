@@ -44,7 +44,7 @@ overview|control|wallpaper|clipboard)
   echo "Hybrid shell IPC unavailable: $1" >&2
   notify-send "Desktop unavailable" "Could not open $1"
   exit 1 ;;
-hide|move-to|nudge|drop|switch-data|cycle|tile|float|workspace|left|right|focus|overview-data|watch) exec python3 "$here/../lib/windows.py" "$@" ;;
+restore-hidden|move-to|nudge|drop|switch-data|cycle|tile|float|workspace|left|right|focus|overview-data|watch) exec python3 "$here/../lib/windows.py" "$@" ;;
 clock) exec date +%-H:%M ;;
 power|shutdown)
   if timeout .6 qs ipc -p "$shell" call hybrid power "$1" 2>/dev/null; then exit; fi

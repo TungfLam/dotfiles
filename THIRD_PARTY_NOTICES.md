@@ -9,7 +9,8 @@ C++ sources in [third_party/hyprexpo/src](third_party/hyprexpo/src) from
 (version v0.57.2+1).
 
 The local build rules are adapted from the upstream Makefile. The grid tracks
-the last hovered workspace for keyboard confirmation. The Lua bindings use
+the last hovered workspace for keyboard confirmation and uses Hyprland's
+zoomFactor animation for grid transitions. The Lua bindings use
 the plugin's documented keyboard and gesture interfaces.
 
 The bundled code and its modifications retain the
