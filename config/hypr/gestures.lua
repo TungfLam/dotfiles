@@ -107,11 +107,47 @@ local function valid(press)
     return win and win.address == press.address and win.workspace.id == press.workspace
         and not hl.is_key_down("Escape")
 end
+-- A native maximized window owns the workspace fullscreen slot. Floating
+-- windows instead occupy the usable monitor rectangle independently.
+local floatingRects = {}
+hl.on("window.close", function(win)
+    floatingRects[win.address] = nil
+    restore[win.address] = nil
+end)
+local function toggleFloating(win)
+    local monitor = win.monitor
+    if not monitor then return end
+    local r, size = monitor.reserved, monitor.mode
+    local pos, dim = win.at, win.size
+    local x, y = monitor.x + r.left + 2, monitor.y + r.top + 2
+    local w, h = size.width - r.left - r.right - 4, size.height - r.top - r.bottom - 4
+    if w <= 0 or h <= 0 then return end
+    local saved = floatingRects[win.address]
+    local function near(a,b) return math.abs(a-b) <= 4 end
+    if near(pos.x,x) and near(pos.y,y) and near(dim.x,w) and near(dim.y,h) then
+        if saved then
+            x,y,w,h = saved.x,saved.y,saved.w,saved.h
+        else
+            -- Reloading the Lua config clears the previous rectangle.
+            x,y = x + math.floor(w/8), y + math.floor(h/8)
+            w,h = math.floor(w*0.75), math.floor(h*0.75)
+        end
+        floatingRects[win.address] = nil
+    else
+        floatingRects[win.address] = {x=pos.x,y=pos.y,w=dim.x,h=dim.y}
+    end
+    local selector = "address:" .. win.address
+    hl.dispatch(hl.dsp.window.resize({window=selector,x=w,y=h,relative=false}))
+    hl.dispatch(hl.dsp.window.move({window=selector,x=x,y=y,relative=false}))
+    hl.dispatch(hl.dsp.window.alter_zorder({window=selector,mode="top"}))
+    hl.dispatch(hl.dsp.focus({window=selector}))
+end
 local function finish(hold)
     local press = pending
     pending = nil
     if not press or not valid(press) then return end
-    local state = target().fullscreen
+    local win = target()
+    local state = win.fullscreen
     local function change(mode, action)
         hl.dispatch(hl.dsp.window.fullscreen({mode=mode,action=action}))
     end
@@ -124,6 +160,8 @@ local function finish(hold)
     elseif hold then
         restore[press.address] = state == 1 or nil
         change("fullscreen", "set")
+    elseif win.floating and state == 0 then
+        toggleFloating(win)
     else
         change("maximized", "toggle")
     end

@@ -3,6 +3,7 @@ local binds, events, keys, tick, enabled = {}, {}, {}
 local timers = {}
 local cursor, active = {x=3,y=8}, {floating=false}
 hl = {
+    on=function(name,cb) assert(name=="window.close") end,
     bind=function(k,cb,opts) binds[k..(opts and opts.release and ":up" or "")]=cb end,
     dsp={event=function(s) return s end,exec_cmd=function(cmd) return cmd end,window={fullscreen=function(opts) return opts.mode..":"..opts.action end,drag=function() return "native" end}},
     dispatch=function(event) table.insert(events,event) end,
@@ -83,15 +84,33 @@ active.fullscreen=0
 press(); active=nil; timers[2].call(); release()
 assert(#events==20)
 
--- Floating windows share the tap/hold deadline and restore maximized state.
-active={floating=true,address="0xdef",workspace={id=2},fullscreen=0}
-press(); release()
-assert(events[21]=="maximized:toggle")
-active.fullscreen=1
-press()
-assert(timers[#timers].opts.timeout==1000)
-timers[#timers].call(); release()
-assert(#events==22 and events[22]=="fullscreen:set")
-active.fullscreen=2
+-- Two independent floating rectangles, with a reserved panel on a secondary display.
+local monitor={x=-1280,y=0,mode={width=1280,height=720},reserved={left=0,right=0,top=42,bottom=0}}
+local function floating(id,x)
+    return {address=id,workspace={id=2},floating=true,fullscreen=0,monitor=monitor,
+        at={x=x,y=60},size={x=600,y=540}}
+end
+local a,b=floating("0xdef",-1260),floating("0x123",-640)
+hl.dsp.window.resize=function(o) active.size={x=o.x,y=o.y}; return "resize" end
+hl.dsp.window.move=function(o) active.at={x=o.x,y=o.y}; return "move" end
+hl.dsp.window.alter_zorder=function(o) assert(o.mode=="top"); return "raise" end
+hl.dsp.focus=function(o) assert(o.window=="address:"..active.address); return "focus" end
+active=a; press(); release()
+active=b; press(); release()
+assert(a.size.x==1276 and b.size.x==1276 and b.at.y==44 and b.size.y==674)
 press(); timers[#timers].call(); release()
-assert(#events==24 and events[23]=="fullscreen:unset" and events[24]=="maximized:set")
+assert(events[#events]=="fullscreen:set")
+b.fullscreen=2
+press(); timers[#timers].call(); release()
+assert(events[#events]=="fullscreen:unset")
+b.fullscreen=0
+press(); release()
+assert(b.at.x==-640 and b.size.x==600 and a.size.x==1276)
+active=a; press(); release()
+assert(a.at.x==-1260 and a.size.y==540)
+-- An expanded window surviving a config reload still has a way to shrink.
+active=floating("0x987",-1278)
+active.at.y=44
+active.size={x=1276,y=674}
+press(); release()
+assert(active.size.x==957 and active.size.y==505)

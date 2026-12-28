@@ -163,10 +163,18 @@ with TemporaryDirectory() as tmp:
     with patch("subprocess.run") as execute:
         main("focus","0xabc","2")
         code=execute.call_args.args[0][2]
-        assert code.index("mode='top'") < code.index("focus(") and code.count("address:0xabc")==2
+        assert code.index("focus(") < code.index("mode='top'") < code.rindex("focus(")
+        assert code.count("address:0xabc")==3 and "0xbbb" not in code
         main("focus","0xccc","2")
         assert execute.call_count==1
-    client.update(floating=False)
+    client.update(floating=False,fullscreen=1)
+    with patch("subprocess.run") as execute:
+        main("focus","0xabc","2")
+        code=execute.call_args.args[0][2]
+        assert code.index("action='unset'") < code.index("window.float(") < code.index("window.resize(") < code.index("alter_zorder") < code.rindex("focus(")
+        assert "0xbbb" not in code
+    (Path(tmp)/"floating-2").unlink()
+    client.update(fullscreen=0)
     peer.update(floating=False,fullscreen=1)
     with patch("subprocess.run") as execute:
         main("focus","0xabc","2")
