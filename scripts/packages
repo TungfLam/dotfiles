@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+(( UID != 0 )) || { echo 'Run as a regular user with sudo.' >&2; exit 1; }
+[[ -f /etc/arch-release && $(uname -m) == x86_64 ]] || { echo 'Expected Arch Linux x86_64.' >&2; exit 1; }
+for cmd in sudo pacman git; do command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }; done
+sudo -v
+df -h / "$HOME"
+[[ ! -d /run/archiso ]] || echo 'Arch Live: changes may disappear after reboot. Check overlay space.'
+names() { awk '{sub(/#.*/, ""); for(i=1;i<=NF;i++) print $i}' "$1"; }
+for file in packages.txt packages-aur.txt packages-pipx.txt; do [[ -r $file ]] || exit 1; done
+packages=()
+while read -r pkg; do
+    case "$pkg" in
+        code) command -v code >/dev/null && continue ;;
+        power-profiles-daemon)
+            if pacman -Qq | grep -Ex 'tlp|tuned|tuned-ppd|auto-cpufreq|tlp-pd' >/dev/null; then
+                echo 'Keeping existing power manager.'
+                continue
+            fi ;;
+        pipewire-pulse)
+            if pacman -Q pulseaudio >/dev/null 2>&1; then
+                echo 'PulseAudio installed. Review pacman replacement before confirming. Audio controls require PipeWire.'
+            fi ;;
+    esac
+    packages+=("$pkg")
+done < <(names packages.txt)
+sudo pacman -Syu --needed "${packages[@]}"
+for service in NetworkManager bluetooth display-manager systemd-networkd iwd; do
+    printf '%s: %s\n' "$service" "$(systemctl is-active "$service" || :)"
+done
+echo 'Keep your existing network and login managers. Start Hyprland from a login TTY with start-hyprland if needed.'
+missing=()
+mapfile -t aur < <(names packages-aur.txt)
+bootstrap() {
+    build=$(mktemp -d) || return 1
+    trap 'rm -rf -- "$build"' EXIT
+    git clone --depth 1 https://aur.archlinux.org/yay.git "$build/yay" || return 1
+    cat "$build/yay/PKGBUILD" || return 1
+    read -rp 'Build and install yay from this PKGBUILD? [y/N] ' answer || return 1
+    [[ $answer == [yY] ]] && (cd "$build/yay" && makepkg -si)
+}
+if (( ${#aur[@]} )); then
+    helper=$(command -v yay || command -v paru || :)
+    if [[ -z $helper ]] && bootstrap; then helper=yay; fi
+    for pkg in "${aur[@]}"; do
+        pacman -Q "$pkg" >/dev/null 2>&1 || { [[ -n $helper ]] && "$helper" -S --needed "$pkg"; } || missing+=("$pkg")
+    done
+fi
+mapfile -t apps < <(names packages-pipx.txt)
+for pkg in "${apps[@]}"; do pipx install "$pkg" || missing+=("$pkg"); done
+if (( ${#missing[@]} )); then printf 'Optional install skipped or failed: %s\n' "${missing[@]}" >&2; fi

@@ -48,3 +48,26 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ```
+
+## Hardware and session design references
+
+The hardware and session integrations are original implementations. The
+following projects informed their behavior and API usage.
+
+- [Fastfetch](https://github.com/fastfetch-cli/fastfetch/blob/dev/src/detection/gpu/gpu_linux.c)
+  (MIT) for DRM discovery and AMD APU telemetry.
+- [Omarchy](https://github.com/basecamp/omarchy/blob/master/install/preflight/guard.sh)
+  (MIT) for installer checks and automatic display scaling.
+- [UWSM](https://github.com/Vladimir-csp/uwsm) (MIT) for session lifetimes.
+- [Waybar](https://github.com/Alexays/Waybar) (MIT) for network and device
+  events, output-specific custom modules and continuous JSON streams.
+- [brightnessctl](https://github.com/Hummer12007/brightnessctl) for
+  device-class selection and [ddcutil](https://www.ddcutil.com/command_getvcp/)
+  for optional external display controls. These are invoked as commands.
+
+## Wallpaper provenance
+
+The five JPEGs in `assets/wallpapers` have no source or redistribution
+license recorded in this checkout. Their embedded comments identify the JPEG
+encoder only. The project's MIT license covers original code. Verify permission
+or replace the images with cleared assets before redistributing them.

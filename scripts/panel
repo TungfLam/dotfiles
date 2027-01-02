@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -u
 export LC_ALL=C
+here=$(dirname "$(realpath "$0")")
 bt() { timeout 3 bluetoothctl "$@"; }
 unit="hybrid-caffeine-${HYPRLAND_INSTANCE_SIGNATURE:-none}.service"
 awake() { systemctl --user is-active --quiet "$unit"; }
@@ -30,7 +31,7 @@ temperature)
 set-profile)
   case $2 in balanced|power-saver|performance) exec powerprofilesctl set "$2" ;; *) exit 2 ;; esac ;;
 settings)
-  jq -n --arg caffeine "$(awake && echo yes)" --arg appearance "$(cat "$cache/appearance" 2>/dev/null)" --arg level "$(brightnessctl -m | cut -d, -f4 | tr -d %)" \
+  jq -n --arg caffeine "$(awake && echo yes)" --arg appearance "$(cat "$cache/appearance" 2>/dev/null)" --arg level "$("$here/backlight" get 2>/dev/null)" \
     --arg host "$(cat /sys/class/dmi/id/product_name 2>/dev/null || uname -n)" \
     --arg profiles "$(powerprofilesctl list | sed -nE 's/^.*(performance|balanced|power-saver):.*/\1/p')" \
     --arg profile "$(powerprofilesctl get)" --arg night "$(pgrep -u "$UID" -x hyprsunset)" \
@@ -49,7 +50,7 @@ state)
   ram=$(awk '/MemTotal:/{t=$2}/MemAvailable:/{printf "%.0f",100*(t-$2)/t}' /proc/meminfo)
   temp=$("$0" temperature)
   sound=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
-  level=$(brightnessctl -m | cut -d, -f4 | tr -d %)
+  level=$("$here/backlight" get 2>/dev/null)
   wifi=$(nmcli -t -f WIFI general)
   ssid=$(nmcli -t -e no -f IN-USE,SSID dev wifi list --rescan no | sed -n 's/^\*://p' | head -1)
   blue=$(bt show | grep 'Powered: yes')

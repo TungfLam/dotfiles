@@ -127,6 +127,7 @@ if command -v g++ >/dev/null; then
 fi
 python3 tests/cursors.py
 python3 tests/session.py
+python3 tests/hardware.py
 python3 tests/ui.py
 python3 tests/viewers.py
 python3 tests/media.py

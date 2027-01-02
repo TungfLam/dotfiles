@@ -131,6 +131,8 @@ with TemporaryDirectory() as folder:
     for device,chip in [(gpu,"0x7340"),(root/"drm/card1/device","0x1638")]:
         (device/"vendor").write_text("0x1002")
         (device/"device").write_text(chip)
+    (root/"drm/card1/device/hwmon/hwmon7/in1_input").touch()
+    (gpu/"physical_slot").write_text("1")
     result=sample(root,"18%","32%")
     assert result["text"].index("dGPU")<result["text"].index("iGPU")
     assert all(i in result["text"].replace("\u2007","") for i in ("18%|51°","32%","iGPU —|45°","dGPU 41%|64°"))

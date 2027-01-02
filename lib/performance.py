@@ -7,6 +7,8 @@ import signal
 import subprocess as sp
 import sys
 import time
+from pathlib import Path
+import shutil
 
 
 def output(*args):
@@ -79,7 +81,31 @@ def run_overlay():
         apply(*old)
 
 
+def hardware():
+    from sensors import inventory, read
+    root = Path("/sys/class")
+    for kind, path in inventory(root):
+        state = read(path/"power/runtime_status") or "unknown"
+        driver = (path/"driver").resolve().name
+        print(f"{kind}  {path.name} · {driver} · {state}")
+    for name in ("backlight", "bluetooth", "net"):
+        devices = sorted(p.name for p in (root/name).glob("*") if p.name != "lo")
+        print(f"{name}: {', '.join(devices) or 'none'}")
+    print("Batteries:", sum(read(p/"type") == "Battery" for p in (root/"power_supply").glob("*")))
+    required = "Hyprland hyprctl qs waybar swaync hyprlock hypridle awww-daemon rofi code firefox alacritty thunar wpctl nmcli fcitx5 grim slurp"
+    missing = [cmd for cmd in required.split() if not shutil.which(cmd)]
+    print("Missing commands:", ", ".join(missing) or "none")
+    for unit in ("NetworkManager", "bluetooth", "display-manager", "power-profiles-daemon", "tuned", "tlp"):
+        state = output("systemctl", "show", "-p", "ActiveState", "--value", unit)
+        print(f"{unit}: {state or 'unavailable'}")
+    if not os.getenv("XDG_RUNTIME_DIR"):
+        print("Missing XDG_RUNTIME_DIR. Log in directly via TTY or display manager.")
+    if Path("/run/archiso").exists():
+        print("Arch Live session detected")
+
+
 def report():
+    hardware()
     displays = monitors()
     if not displays:
         raise SystemExit("No active Hyprland output. Run inside the desktop session.")

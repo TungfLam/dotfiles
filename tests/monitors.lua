@@ -1,3 +1,5 @@
+local io_original = io
+io = nil -- never read real EDID or persist test layouts
 local outputs, applied, handlers, pending = {}, {}, {}
 hl = {
     monitor=function(opts) applied[#applied+1]=opts end,
@@ -39,3 +41,28 @@ assert(#applied==2 and applied[2].mode=="3840x2160@119.880")
 handlers["config.reloaded"]()
 pending()
 assert(#applied==2)
+
+io = io_original
+-- Remember a dock layout across unplug/replug events, without real EDID.
+outputs={
+    {name="eDP-1",enabled=true,width=1920,height=1080,x=0,y=0,scale=1,transform=0,refresh_rate=60},
+    {name="DP-2",enabled=true,width=1920,height=1080,x=-1920,y=0,scale=1,transform=0,refresh_rate=60}
+}
+local original_os = os
+local cache = os.tmpname()
+os = {getenv=function() return "/fixture" end}
+io = {open=function(path,mode)
+    if path:match("^/fixture/") then return io_original.open(cache,mode) end
+end}
+original_os.remove(cache)
+dofile("config/hypr/hosts/default.lua")
+update()
+outputs[2].enabled=false
+update()
+outputs[2].enabled=true
+outputs[2].x=1920
+applied={}
+update()
+assert(#applied==2 and applied[1].position=="-1920x0")
+original_os.remove(cache)
+io, os = io_original, original_os

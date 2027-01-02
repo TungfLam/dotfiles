@@ -5,33 +5,7 @@ mode=${1:---dry-run}
 case $mode in
   --sddm) exec scripts/sddm-theme install ;;
   --remove-sddm) exec scripts/sddm-theme remove ;;
-  --packages)
-    (( UID != 0 )) || { echo 'Chạy bằng tài khoản thường, script sẽ gọi sudo khi cần.' >&2; exit 1; }
-    # All three lists accept whitespace-separated names and trailing comments.
-    names() { awk '{sub(/#.*/, ""); for(i=1;i<=NF;i++) print $i}' "$1"; }
-    for file in packages.txt packages-aur.txt packages-pipx.txt; do
-      [[ -r $file ]] || { echo "Thiếu $file" >&2; exit 1; }
-    done
-    mapfile -t packages < <(names packages.txt)
-    mapfile -t aur < <(names packages-aur.txt)
-    mapfile -t python_apps < <(names packages-pipx.txt)
-    sudo pacman -Syu --needed "${packages[@]}"
-    if (( ${#aur[@]} )); then
-      helper=$(command -v yay || command -v paru || :)
-      if [[ -z $helper ]]; then
-        build=$(mktemp -d)
-        trap 'rm -rf -- "$build"' EXIT
-        git clone --depth 1 https://aur.archlinux.org/yay.git "$build/yay"
-        cat "$build/yay/PKGBUILD"
-        read -rp 'Build and install yay from this PKGBUILD? [y/N] ' answer
-        [[ $answer == [yY] ]] || exit 1
-        (cd "$build/yay" && makepkg -si)
-        helper=yay
-      fi
-      "$helper" -S --needed "${aur[@]}"
-    fi
-    for pkg in "${python_apps[@]}"; do pipx install "$pkg"; done
-    exit ;;
+  --packages) exec scripts/packages ;;
   --dry-run|--apply) ;;
   *) echo 'install.sh [--dry-run|--packages|--sddm|--remove-sddm|--apply]' >&2; exit 2 ;;
 esac
@@ -66,6 +40,10 @@ for name in Clipboard Capture Control Overview PopupFrame UiButton UiText; do
   fi
 done
 if [[ $mode == --apply ]]; then
+  if [[ -z ${XDG_RUNTIME_DIR:-} || ! -O $XDG_RUNTIME_DIR ]]; then
+    echo 'Missing login runtime. Log in directly through a TTY or display manager before starting Hyprland.' >&2
+    [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || exit 1
+  fi
   cursor=$(python3 lib/cursors.py)
   link "$cursor" .local/share/icons/HybridMist
 else

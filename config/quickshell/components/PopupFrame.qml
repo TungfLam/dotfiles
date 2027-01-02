@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 
 PanelWindow {
     id: root
@@ -36,6 +37,7 @@ PanelWindow {
         }
         leaving = false;
         exitTimer.stop();
+        screen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0];
         mapped = true;
         shown = true;
         restoreFocus();

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# All callers use the same output and device selection for reads and writes.
+set -euo pipefail
+export LC_ALL=C
+cmd=${1:-get}
+case $cmd in get|raise|lower) ;; *) [[ $cmd =~ ^([0-9]{1,2}|100)%$ ]] || exit 2 ;; esac
+output=""
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  output=$(hyprctl -j monitors | jq -r '.[]|select(.focused)|.name')
+  [[ $output =~ ^[A-Za-z0-9_.-]+$ ]] || exit 1
+fi
+case $output in
+  ""|eDP*|LVDS*|DSI*)
+    opts=(-c backlight)
+    # Prefer native controllers over firmware duplicates.
+    for kind in raw platform firmware; do
+      for device in /sys/class/backlight/*; do
+        if [[ -r $device/type && $(<"$device/type") == "$kind" && ${device##*/} != ddcci* ]]; then
+          opts+=(-d "${device##*/}")
+          break 2
+        fi
+      done
+    done
+    case $cmd in
+      get) action=() ;;
+      raise) action=(-n 1 set +5%) ;;
+      lower) action=(-n 1 set 5%-) ;;
+      *) action=(-n 1 set "$cmd") ;;
+    esac
+    brightnessctl -m "${opts[@]}" "${action[@]}" | awk -F, '$2=="backlight" {sub(/%/,"",$4); print $4; exit}'
+    ;;
+  *)
+    command -v ddcutil >/dev/null || exit 1
+    shopt -s nullglob
+    buses=()
+    for connector in /sys/class/drm/card*-"$output"; do
+      [[ -L $connector/ddc && $(<"$connector/status") == connected ]] || continue
+      bus=$(basename "$(readlink -f "$connector/ddc")")
+      [[ $bus =~ ^i2c-([0-9]+)$ ]] && buses+=("${BASH_REMATCH[1]}")
+    done
+    (( ${#buses[@]} == 1 )) || exit 1
+    ddc() { timeout 2 ddcutil --bus "${buses[0]}" "$@"; }
+    read -r tag code type now max _ < <(ddc getvcp 10 --terse)
+    [[ $tag == VCP && $code == 10 && $type == C && $now =~ ^[0-9]+$ && $max =~ ^[1-9][0-9]*$ ]] || exit 1
+    percent=$((100*now/max))
+    case $cmd in
+      get) echo "$percent"; exit ;;
+      raise) percent=$((percent+5)) ;;
+      lower) percent=$((percent-5)) ;;
+      *) percent=${cmd%\%} ;;
+    esac
+    percent=$((percent<1 ? 1 : percent>100 ? 100 : percent))
+    ddc setvcp 10 "$(((max*percent+99)/100))" >/dev/null
+    echo "$percent" ;;
+esac

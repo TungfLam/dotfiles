@@ -8,6 +8,7 @@ PopupFrame {
     id: panel
     readonly property var settingsRoot: panel
     readonly property var tiles: [
+        { key: "ethernet", label: "Ethernet", icon: "󰈀", tone: "blue" },
         {
             key: "wifi",
             label: "Wi-Fi",
@@ -59,7 +60,17 @@ PopupFrame {
             icon: "",
             tone: "blue"
         }
-    ]
+    ].filter(t => {
+        if (t.key === "ethernet") return !!system.wired;
+        if (t.key === "wifi") return system.hasWifi !== false;
+        if (t.key === "bt") return system.hasBluetooth !== false;
+        if (t.key === "profile") return system.profiles.length > 0;
+        return true;
+    })
+    onTilesChanged: {
+        if (expanded && expanded !== "audio" && !tiles.some(t => t.key === expanded))
+            expanded = "";
+    }
     persistent: true
     panelOpacity: 0.92
     required property var system
@@ -180,6 +191,7 @@ PopupFrame {
                         id: line
                         required property int index
                         width: main.width
+                        visible: !index || panel.info.level != null
                         property var reading: index ? panel.info.level : panel.system.volume
                         property color tone: index ? panel.theme.gold : panel.theme.pink
                         Row {
@@ -276,25 +288,27 @@ PopupFrame {
                 }
                 Repeater {
                     // Stable delegates: backend updates never recreate the hovered MouseArea.
-                    model: 4
+                    model: Math.ceil(panel.tiles.length / 2)
                     Column {
                         id: pair
+                        property var entries: panel.tiles.slice(index * 2, index * 2 + 2)
                         required property int index
                         width: main.width
                         Row {
                             spacing: 10
                             Repeater {
-                                model: 2
+                                model: pair.entries.length
                                 ToggleTile {
                                     required property int index
-                                    property var spec: panel.tiles[pair.index * 2 + index]
+                                    property var spec: pair.entries[index] || ({key:"",tone:"ink",label:"",icon:""})
                                     property string key: spec.key
-                                    width: (main.width - 10) / 2
+                                    width: pair.entries.length === 1 ? main.width : (main.width - 10) / 2
                                     tones: panel.theme
                                     tone: tones[spec.tone]
                                     iconText: spec.icon
                                     label: spec.label
-                                    checked: key === "wifi" ? panel.system.wifi : key === "bt" ? panel.system.bt : !!panel.info[key] && key !== "profile"
+                                    property bool cable: key === "ethernet"
+                                    checked: cable ? true : key === "wifi" ? panel.system.wifi : key === "bt" ? panel.system.bt : !!panel.info[key] && key !== "profile"
                                     detail: {
                                         if (key === "profile")
                                             return panel.system.profileNames[panel.info.profile] || "—";
@@ -302,6 +316,7 @@ PopupFrame {
                                             return "Choose image";
                                         if (key === "dynamic")
                                             return checked ? "Adaptive" : "Static";
+                                        if (cable) return panel.system.online ? "Connected" : "Limited";
                                         if (key === "wifi" && checked)
                                             return panel.system.ssid ? panel.system.ssid.name : "Disconnected";
                                         return checked ? "On" : "Off";
@@ -310,8 +325,8 @@ PopupFrame {
                                     expanded: panel.expanded === key
                                     onExpand: panel.expand(key)
                                     onToggle: {
-                                        if (key === "wifi")
-                                            panel.system.toggleWifi();
+                                        if (cable) panel.run(["wifi"], true);
+                                        else if (key === "wifi") panel.system.toggleWifi();
                                         else if (key === "bt")
                                             panel.system.toggleBluetooth();
                                         else if (key === "profile")
@@ -325,7 +340,7 @@ PopupFrame {
                         Details {
                             panel: settingsRoot
                             width: main.width
-                            section: pair.index === 0 ? (panel.expanded === "bt" ? "bt" : "wifi") : pair.index === 2 ? "profile" : ""
+                            section: pair.entries.some(t => t.key === panel.expanded) ? panel.expanded : ""
                             onHeightChanged: scroll.reveal(this)
                         }
                     }

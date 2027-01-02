@@ -38,7 +38,7 @@ case ${1:-} in
 performance) shift; exec python3 "$here/../lib/performance.py" "$@" ;;
 view) shift; exec python3 "$here/../lib/viewer.py" "$@" ;;
 discard) frames_dir "$2" && rm -rf -- "$frames" ;;
-shell) launch_shell; wait ;;
+shell) exec flock -n -E 0 -o "$shell_lock" qs -p "$shell" ;;
 overview|control|wallpaper|clipboard)
   if qs ipc -p "$shell" call hybrid "$1" 2>/dev/null; then exit; fi
   launch_shell
@@ -63,8 +63,6 @@ power|shutdown)
   esac
   exec "$here/desk" power-action "$choice" ;;
 start)
-  "$here/desk" watch &
-  launch_shell
   "$here/hyprexpo" load &
   # Restore the wallpaper and its palette together once awww is ready.
   dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE || :
@@ -72,14 +70,9 @@ start)
   gsettings set org.gnome.desktop.interface cursor-theme HybridMist || :
   gsettings set org.gnome.desktop.interface cursor-size 24 || :
   hyprctl setcursor HybridMist 24 || :
-  for cmd in waybar swaync hypridle awww-daemon; do "$cmd" & done
   mkdir -p "$HOME/Pictures/Wallpapers"
-  "$here/desk" walls restore &
-  fcitx5 -d &
   env -u GTK_THEME thunar --daemon &
-  wl-paste --type text --watch cliphist store &
-  wl-paste --type image --watch cliphist store &
-  wait ;;
+  exec python3 "$here/../lib/session.py" ;;
 open)
   case "$2" in
     terminal) exec alacritty ;;
@@ -96,13 +89,29 @@ launcher)
     -icon-theme "$icons" -drun-display-format '{name}' -matching fuzzy -i -terminal alacritty ;;
 notifications) exec swaync-client -t ;;
 clip) shift; exec timeout 10s python3 "$here/../lib/clipboard.py" "$@" ;;
+network)
+  export LC_ALL=C
+  type=$(busctl --system --timeout=1 get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager PrimaryConnectionType 2>/dev/null || :)
+  case $type in *802-3-ethernet*) echo -n 'wired ' ;; *) echo -n 'other ' ;; esac
+  nmcli -g CONNECTIVITY general 2>/dev/null || echo unknown ;;
+refresh-links)
+  pkill --signal RTMIN+8 --require-handler -u "$UID" -x waybar || : ;;
 connection)
-  if ! timeout .6 qs ipc -p "$shell" call hybrid connection "$2" 2>/dev/null; then
+  if ! timeout .6 qs ipc -p "$shell" call hybrid connection "$2" "${WAYBAR_OUTPUT_NAME:-default}" 2>/dev/null; then
     if [[ $2 == wifi ]]; then echo '{"text":"󰤭"}'; else echo '{"text":""}'; fi
   fi ;;
-sensors) shift; exec python3 "$here/../lib/sensors.py" "$@" ;;
+sensors)
+  shift
+  if [[ ${HYBRID_METERS:-} == 1 && ${1:-} =~ ^(cpu|ram|disk|dgpu|gpu)$ ]]; then
+    pipe="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/meter.$1.$$"
+    mkfifo -m 600 "$pipe"
+    exec cat "$pipe"
+  fi
+  exec python3 "$here/../lib/sensors.py" "$@" ;;
 palette) cat "$cache/theme.json" ;;
 lock)
+  exec 8>"${XDG_RUNTIME_DIR:-$cache}/hybrid-lock-${HYPRLAND_INSTANCE_SIGNATURE:-default}.lock"
+  flock -n 8 || exit 0
   # A missing monitor or avatar must never prevent locking.
   conf=$(mktemp "${XDG_RUNTIME_DIR:-$cache}/hybrid-lock.XXXXXXXX") || exec hyprlock
   trap 'rm -f "$conf"' EXIT
@@ -157,13 +166,9 @@ volume)
   show_level "$kind" "$value" ;;
 caffeine|settings|state|devices|radio|connect|temperature|set-profile) exec "$here/panel" "$@" ;;
 brightness)
-  case "$2" in
-    raise) step=+5% ;;
-    lower) step=5%- ;;
-    *) exec brightnessctl -n 1 set "$2" ;;
-  esac
-  value=$(brightnessctl -m -n 1 set "$step" | cut -d, -f4)
-  show_level Brightness "${value%\%}" ;;
+  value=$("$here/backlight" "$2")
+  [[ $value =~ ^[0-9]+$ ]] || exit 1
+  if [[ $2 == raise || $2 == lower ]]; then show_level Brightness "$value"; fi ;;
 
 status)
   if recording; then

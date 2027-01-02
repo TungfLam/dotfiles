@@ -46,18 +46,29 @@ def memory(proc):
 
 
 def gpu_kind(device):
-    # PCI identities for the two laptops. DRM card numbering changes across boots.
-    vendor, chip = read(device/"vendor"), read(device/"device")
-    if vendor=="0x1002":
-        if chip in {"0x1638","0x1636","0x15dd","0x15d8","0x15e7","0x164c"}:
+    vendor = read(device/"vendor")
+    if vendor == "0x1002":
+        # AMD northbridge telemetry is an APU hint (Fastfetch gpu_linux.c).
+        if any((device/"hwmon").glob("hwmon*/in1_input")):
             return "iGPU"
-        if chip in {"0x7340","0x7341","0x7347"}:
+        # PCIe slot information is positive evidence, absence alone is not.
+        if (device/"physical_slot").exists() or (device/"mem_info_vram_vendor").exists():
             return "dGPU"
-    if vendor=="0x10de":
+    if vendor == "0x10de":
         return "dGPU"
-    if vendor=="0x8086" and device.name.endswith(":00:02.0"):
-        return "iGPU"
+    if vendor == "0x8086":
+        if device.name.endswith(":00:02.0"):
+            return "iGPU"
+        if (device/"current_link_width").exists():
+            return "dGPU"
     return "GPU"
+
+
+def inventory(root):
+    cards = {(card/"device").resolve() for card in (root/"drm").glob("card*")
+             if re.fullmatch(r"card[0-9]+", card.name) and (card/"device").exists()}
+    return sorted(((gpu_kind(card), card) for card in cards),
+                  key=lambda item: ({"dGPU":0,"iGPU":1,"GPU":2}[item[0]], item[1]))
 
 
 def storage():
@@ -77,7 +88,7 @@ def storage():
     return ratio, lines
 
 
-def sample(root=Path("/sys/class"),cpu="—",ram="—",disk=None,compact=False,part=None):
+def sample(root=Path("/sys/class"),cpu="—",ram="—",disk=None,compact=False,part=None, devices=None):
     values=[]
     tips=[]
     def field(value):
@@ -106,10 +117,7 @@ def sample(root=Path("/sys/class"),cpu="—",ram="—",disk=None,compact=False,p
         used, lines = disk or storage()
         values.extend([f" {field(used)}",f" {field(ram)}"])
         tips.extend([f"RAM  {ram}",*lines])
-    cards = sorted({(card/"device").resolve() for card in (root/"drm").glob("card*")
-                    if re.fullmatch(r"card\d+", card.name) and (card/"device").exists()})
-    for device in sorted(cards,key=lambda d:{"dGPU":0,"iGPU":1,"GPU":2}[gpu_kind(d)]):
-        label=gpu_kind(device)
+    for label, device in inventory(root) if devices is None else devices:
         if part and (part=="dgpu") != (label=="dGPU"):
             continue
         if read(device/"power/runtime_status") in {"suspending","suspended","resuming"}:
@@ -117,7 +125,7 @@ def sample(root=Path("/sys/class"),cpu="—",ram="—",disk=None,compact=False,p
             values.append(f"{label} {field('—')}|{field('—')}")
             continue
         busy=read(device/"gpu_busy_percent")
-        usage=f"{busy}%" if busy.isdigit() else "—"
+        usage=f"{busy}%" if busy.isdigit() and int(busy)<=100 else "—"
         heat="—"
         for hw in sorted((device/"hwmon").glob("hwmon*")):
             value=temp(hw, ["edge","gpu","junction"])

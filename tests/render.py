@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as temp:
             src=src.replace("id: popup","id: popup; readonly property int cursor: list.currentIndex")
         if path.name=="ThemeReader.qml":
             src=src.split("    FileView {")[0].replace("Singleton {","Item {")+"}\n"
-        if path.name=="DragPreview.qml":
+        if path.name in ("DragPreview.qml", "PopupFrame.qml", "Overview.qml"):
             src=re.sub(r"^    mask:.*|^        screen = .*","",src,flags=re.M)
         if path.name=="Capture.qml":
             src=src.replace("Scope {","Item { anchors.fill:parent").replace("Variants {","Repeater {").replace("Quickshell.screens","[{x:0,y:0}]")
@@ -91,6 +91,9 @@ Window {
         if (!wifi.text.endsWith("A&amp;B&lt;123..") || !wifi.tooltip.endsWith("456")) Qt.exit(31)
         if (!JSON.parse(Links.format("bt",data,1920)).text.endsWith("Headpho..")) Qt.exit(32)
         if (JSON.parse(Links.format("bt",data,1366)).text.includes("Head")) Qt.exit(33)
+        if (JSON.parse(Links.format("bt",{hasBluetooth:false},1920)).text) Qt.exit(51)
+        if (JSON.parse(Links.format("wifi",{hasWifi:false},1920)).text) Qt.exit(52)
+        if (!JSON.parse(Links.format("wifi",{hasWifi:false,wired:true,online:true,connectedNames:[]},1920)).tooltip.includes("Ethernet")) Qt.exit(53)
         data.connectedNames=[]
         data.ssid.name="Nha 38 5G"
         if (!JSON.parse(Links.format("wifi",data,1920)).text.endsWith("Nha 38..")) Qt.exit(36)
@@ -135,6 +138,11 @@ Window {
             else if (["DragPreview","PowerMenu","Switcher"].includes(args[0])) setSource(args[0]+".qml")
             else if (args[0]==="Overview") setSource("Overview.qml")
             else if (args[0]==="Clipboard") setSource("Clipboard.qml")
+            else if (args[0]==="Desktop") {
+                const pc=Object.assign({},win.fixture,{stats:{host:"Desktop",dark:true},wifi:false,bt:false,
+                    hasWifi:false,hasBluetooth:false,wired:true,online:true,profiles:[],volume:null,battery:null})
+                setSource("Control.qml",{system:pc})
+            }
             else setSource("Control.qml",{system:win.fixture})
         }
         onLoaded:{
@@ -238,6 +246,7 @@ Window {
             } else {
                 item.toggle()
 
+                if (args[0]==="Desktop" && item.tiles.length!==6) Qt.exit(54)
                 if (args[0]==="Wifi" || args[0]==="Password") item.expand("wifi")
                 win.frame=item.body
             }
@@ -305,7 +314,7 @@ Window {
     env=dict(os.environ,QT_FORCE_STDERR_LOGGING="1",QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
              QT_LOGGING_RULES="*.warning=true;*.critical=true")
     for width,height in [(1366,768),(1920,1080),(2560,1440)]:
-        for name in ["Switcher","PowerMenu","DragPreview","LockPreview","Sddm","Capture","Wallpapers","Control","Wifi","Password","Clipboard","Overview"]:
+        for name in ["Switcher","PowerMenu","DragPreview","LockPreview","Sddm","Capture","Wallpapers","Control","Desktop","Wifi","Password","Clipboard","Overview"]:
             proc = subprocess.run([qml,"Test.qml","--",name,str(width),str(height)],env=env,
                                   cwd=temp,timeout=5,capture_output=True,text=True)
             if proc.returncode or ".qml:" in proc.stderr:

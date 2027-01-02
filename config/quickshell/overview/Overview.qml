@@ -61,6 +61,7 @@ PanelWindow {
     }
     function toggle() {
         if (shown) { enter(selected); return }
+        screen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0]
         generation++
         fadeOut.stop()
         message = ""

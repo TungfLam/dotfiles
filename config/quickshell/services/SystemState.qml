@@ -12,7 +12,33 @@ Scope {
     property var sink: Pipewire.defaultAudioSink
     property var audio: sink && sink.audio
     property var adapter: Bluetooth.defaultAdapter
-    property var wifiDevice: Networking.devices.values.find(d => d instanceof WifiDevice) || null
+    readonly property var radios: Networking.devices.values.filter(d => d instanceof WifiDevice)
+    property var wifiDevice: radios.find(d => d.networks.values.some(n => n.connected)) || radios[0] || null
+    property bool hasWifi: radios.length > 0
+    property bool hasBluetooth: !!adapter
+    property bool wired: false
+    property bool online: false
+    onWifiDeviceChanged: resetNetwork()
+    Process {
+        id: network
+        command: [root.desk, "network"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.wired = text.startsWith("wired");
+                root.online = text.trim().endsWith("full");
+            }
+        }
+    }
+    Process {
+        id: monitor
+        command: ["nmcli", "monitor"]
+        running: true
+        stdout: SplitParser { onRead: debounce.restart() }
+        onExited: reconnect.restart()
+    }
+    Timer { id: debounce; interval: 180; onTriggered: network.running = true }
+    Timer { id: reconnect; interval: 15000; onTriggered: { monitor.running = true; network.running = true } }
     property bool wifi: Networking.wifiEnabled && !!wifiDevice
     property bool bt: !!adapter && adapter.enabled
     property var ssid: wifiDevice && wifiDevice.networks.values.find(n => n.connected)

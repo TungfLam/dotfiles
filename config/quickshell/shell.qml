@@ -16,6 +16,16 @@ ShellRoot {
     SystemState {
         id: systemState
     }
+    // Coalesce radio changes before asking Waybar to fetch fresh labels.
+    property string linkState: Links.format("wifi",systemState,1920) + Links.format("bt",systemState,1920)
+        + systemState.connectedNames.join("|") + (systemState.ssid?.name || "")
+        + Quickshell.screens.map(s => s.name + s.width).join(",")
+    onLinkStateChanged: linksChanged.restart()
+    Timer {
+        id: linksChanged
+        interval: 180
+        onTriggered: Quickshell.execDetached([systemState.desk, "refresh-links"])
+    }
     Control {
         id: settings
         onClipboardRequested: shell.showClipboard()
@@ -76,8 +86,8 @@ ShellRoot {
         function osd(kind: string, percent: int): void {
             levels.display(kind, percent)
         }
-        function connection(kind: string): string {
-            const width = Math.min(...Array.from(Quickshell.screens,s=>s.width))
+        function connection(kind: string, output: string): string {
+            const width = Quickshell.screens.find(s=>s.name === output)?.width || 1366
             return Links.format(kind,systemState,width)
         }
         function power(mode: string): void {
