@@ -35,6 +35,7 @@ ShellRoot {
         id: historyPanel
         onClipboardRequested: historyPanel.toggle()
     }
+    LevelOsd { id: levels }
     PowerMenu { id: powerMenu }
     Switcher { id: switcher }
     DragPreview { id: drag }
@@ -72,6 +73,9 @@ ShellRoot {
     }
     IpcHandler {
         target: "hybrid"
+        function osd(kind: string, percent: int): void {
+            levels.display(kind, percent)
+        }
         function connection(kind: string): string {
             const width = Math.min(...Array.from(Quickshell.screens,s=>s.width))
             return Links.format(kind,systemState,width)

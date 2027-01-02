@@ -72,6 +72,6 @@ for key, action in pairs({
         {locked=true, repeating=action~="mute"})
 end
 for key, action in pairs({MonBrightnessUp="raise", MonBrightnessDown="lower"}) do
-    hl.bind("XF86"..key, d.exec_cmd("swayosd-client --brightness "..action), {repeating=true})
+    hl.bind("XF86"..key, d.exec_cmd("$HOME/.local/bin/desk brightness "..action), {repeating=true})
 end
 require("gestures")

@@ -77,7 +77,8 @@ echo "$*" >> "$HOME/actions"
 if [[ $1 == get-volume ]]; then echo 'Volume: 0.43 [MUTED]'; fi
 STUB
 chmod +x "$tmp/bin/wpctl"
-ln -s /usr/bin/false "$tmp/bin/swayosd-client"
+printf '#!/bin/bash\necho "$*" >> "$HOME/osd"\n' > "$tmp/bin/qs"
+chmod +x "$tmp/bin/qs"
 for action in up down mute 72%; do scripts/desk volume "$action"; done
 grep -Fxq 'set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+' "$HOME/actions"
 grep -Fxq 'set-volume @DEFAULT_AUDIO_SINK@ 5%-' "$HOME/actions"
@@ -87,6 +88,10 @@ printf '#!/bin/bash\necho "BAT,backlight,20,40%%,50"\n' > "$tmp/bin/brightnessct
 printf '#!/bin/bash\necho "*:Home:Test"\n' > "$tmp/bin/nmcli"
 printf '#!/bin/bash\necho "Powered: yes"\n' > "$tmp/bin/bluetoothctl"
 chmod +x "$tmp"/bin/{bluetoothctl,nmcli,brightnessctl}
+scripts/desk brightness raise
+scripts/desk brightness lower
+[[ $(grep -c "call hybrid osd Brightness 40$" "$HOME/osd") == 2 ]]
+[[ $(grep -c "call hybrid osd Muted 43$" "$HOME/osd") == 3 ]]
 for cmd in powerprofilesctl swaync-client; do ln -s /usr/bin/false "$tmp/bin/$cmd"; done
 scripts/desk state | jq -e '.volume==43 and .muted and .level==40 and .bt and .dark' >/dev/null
 scripts/desk devices wifi | jq -e '.[0].name=="Home:Test" and .[0].active' >/dev/null

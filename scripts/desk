@@ -25,6 +25,10 @@ capture_result() {
 capture_ipc() {
   timeout .25s qs ipc -p "$shell" call hybrid "$@" 2>/dev/null
 }
+show_level() {
+  timeout .4s qs ipc -p "$shell" call hybrid osd "$1" "$2" 2>/dev/null ||
+    notify-send -h int:transient:1 -t 1000 -a Hybrid "$1  $2%"
+}
 frames_dir() {
   [[ $1 =~ ^hybrid-frame\.[[:alnum:]]{10}$ ]] || return 1
   frames="$XDG_RUNTIME_DIR/$1"
@@ -67,7 +71,7 @@ start)
   gsettings set org.gnome.desktop.interface cursor-theme HybridMist || :
   gsettings set org.gnome.desktop.interface cursor-size 24 || :
   hyprctl setcursor HybridMist 24 || :
-  for cmd in waybar swaync swayosd-server hypridle awww-daemon; do "$cmd" & done
+  for cmd in waybar swaync hypridle awww-daemon; do "$cmd" & done
   mkdir -p "$HOME/Pictures/Wallpapers"
   "$here/desk" walls restore &
   fcitx5 -d &
@@ -141,10 +145,20 @@ volume)
     *) [[ $2 =~ ^([0-9]{1,2}|100)%$ ]] || exit 2
        wpctl set-volume "$sink" "$2"; wpctl set-mute "$sink" 0; exit ;;
   esac
-  value=$(LC_ALL=C wpctl get-volume "$sink" | awk '/MUTED/{print "Muted";next}{printf "%.0f%%",$2*100}')
-  swayosd-client --custom-message "Volume  $value" || notify-send -t 900 "Volume  $value" ;;
+  sound=$(LC_ALL=C wpctl get-volume "$sink")
+  value=$(awk '/Volume:/{printf "%.0f",$2*100}' <<<"$sound")
+  kind=Volume
+  if [[ $sound == *MUTED* ]]; then kind=Muted; fi
+  show_level "$kind" "$value" ;;
 caffeine|settings|state|devices|radio|connect|temperature|set-profile) exec "$here/panel" "$@" ;;
-brightness) exec brightnessctl -n 1 set "$2" ;;
+brightness)
+  case "$2" in
+    raise) step=+5% ;;
+    lower) step=5%- ;;
+    *) exec brightnessctl -n 1 set "$2" ;;
+  esac
+  value=$(brightnessctl -m -n 1 set "$step" | cut -d, -f4)
+  show_level Brightness "${value%\%}" ;;
 
 status)
   if recording; then
