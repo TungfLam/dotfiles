@@ -67,7 +67,20 @@ PY
 fi
 grep -qx 'gtk-theme-name=adw-gtk3-dark' "$HOME/.config/gtk-3.0/settings.ini"
 grep -qx 'gtk-icon-theme-name=Papirus-Dark' "$HOME/.config/gtk-3.0/settings.ini"
+check_launcher() {
+  local theme="$HOME/.config/rofi/launcher.rasi"
+  [[ -L $theme ]]
+  grep -q 'focus: #' "$HOME/.cache/hybrid/colors.rasi"
+  if command -v rofi >/dev/null; then
+    env -u DISPLAY -u WAYLAND_DISPLAY XDG_CONFIG_HOME="$HOME/.config" \
+      rofi -theme "$theme" -dump-theme > "$tmp/launcher.dump"
+    grep -q 'Search apps' "$tmp/launcher.dump"
+    grep -q 'button-open' "$tmp/launcher.dump"
+  fi
+}
+check_launcher
 scripts/desk dark
+check_launcher
 grep -qx 'gtk-icon-theme-name=Papirus-Light' "$HOME/.config/gtk-3.0/settings.ini"
 grep -qx 'gtk-theme-name=adw-gtk3' "$HOME/.config/gtk-3.0/settings.ini"
 scripts/desk dark
@@ -126,7 +139,7 @@ STUB
 chmod +x "$tmp/bin/hyprlock"
 scripts/desk lock
 [[ -s $HOME/lock-path && ! -e $(cat "$HOME/lock-path") ]]
-for app in alacritty firefox code thunar qs; do
+for app in alacritty firefox code thunar qs rofi; do
   printf '#!/bin/bash\necho "${0##*/} $*" >> "$HOME/launches"\n' > "$tmp/bin/$app"
   chmod +x "$tmp/bin/$app"
 done
@@ -134,6 +147,8 @@ for app in terminal browser editor files; do
   scripts/desk open "$app"
   scripts/desk open "$app"
 done
+scripts/desk launcher
+grep -Fq "rofi -show drun -theme $HOME/.config/rofi/launcher.rasi -show-icons -icon-theme Papirus-Dark" "$HOME/launches"
 [[ $(grep -c '^alacritty ' "$HOME/launches") == 2 ]]
 [[ $(grep -c '^firefox --new-window ' "$HOME/launches") == 2 ]]
 [[ $(grep -c '^code --new-window' "$HOME/launches") == 2 ]]

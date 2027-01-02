@@ -78,6 +78,20 @@ def palette(mode, base, ink, accent, mean=None):
     return colors
 
 
+def rofi(colors):
+    fields = {key: colors[key] for key in ("accent","surface","line","muted")}
+    # Keep the row readable even with a very bright wallpaper accent.
+    base, accent = colors["base"], colors["accent"]
+    for step in range(17, -1, -1):
+        focus = blend(base, accent, step/100)
+        if contrast(focus, colors["ink"]) >= 4.5:
+            break
+    fields.update(background=base, foreground=colors["ink"], panel=base+"fa", focus=focus)
+    fields["selected-normal-background"] = accent
+    fields["selected-normal-foreground"] = base
+    return "* {\n" + "".join(f"    {key}: {val};\n" for key,val in fields.items()) + "}\n"
+
+
 def terminal(c):
     # Map Fastfetch's two explicit 256-color accents without editing its config.
     text = f"""[colors]
@@ -159,6 +173,7 @@ if __name__ == '__main__':
         previous=json.loads(Path("theme.json").read_text())
     except (OSError,ValueError):
         previous={}
+    save('colors.rasi', rofi(colors))
     save('theme.json', json.dumps(colors))
     save('colors.css', ''.join(f'@define-color {k} {v};\n' for k,v in colors.items()))
     save('current', '{base} {ink} {accent}\n'.format(**colors))

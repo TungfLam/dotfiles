@@ -25,7 +25,6 @@ if [[ ! -f static && -s wallpaper ]]; then extras=("$mean"); fi
 previous=$(cat current 2>/dev/null || :)
 python3 "$here/../lib/palette.py" "$mode" "$base" "$ink" "$accent" "${extras[@]}"
 read -r base ink accent < current
-printf '* { background: %s; foreground: %s; selected-normal-background: %s; selected-normal-foreground: %s; }\n' "$base" "$ink" "$accent" "$base" > colors.rasi
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
   if [[ $previous != "$base $ink $accent" && $base$accent =~ ^#[[:xdigit:]]{6}#[[:xdigit:]]{6}$ ]]; then
     hyprctl eval "hl.config({general={col={active_border='rgb(${accent:1})',inactive_border='rgb(${base:1})'}}})" >/dev/null || :

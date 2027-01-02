@@ -1,4 +1,5 @@
 import io
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import base64
@@ -10,6 +11,10 @@ colors = runpy.run_path('lib/palette.py')
 for params in [('dark','#1e2029','#cdd6f4','#cba6f7'), ('light','#eff1f5','#4c4f69','#8839ef'),
                ('dark','#454545','#464646','#494949'),('light','#eeeeee','#dddddd','#ffffff')]:
     theme = colors['palette'](*params)
+    rasi = dict(re.findall(r"([a-z-]+): (#[a-f0-9]+);", colors["rofi"](theme)))
+    assert rasi["panel"] == theme["base"]+"fa"
+    assert rasi["selected-normal-background"] == theme["accent"]
+    assert colors["contrast"](rasi["foreground"],rasi["focus"]) >= 4.5
     for fg in ('pink','blue','gold','muted','ink','accent','green','red'):
         for bg in ('base','surface','bar','hover'):
             assert colors['contrast'](theme[fg], theme[bg]) >= 4.5, (fg,bg,theme)

@@ -89,7 +89,11 @@ open)
     monitor) exec missioncenter ;;
     *) exit 2 ;;
   esac ;;
-launcher) exec rofi -show drun ;;
+launcher)
+  icons=Papirus-Dark
+  [[ ! -f $cache/light ]] || icons=Papirus-Light
+  exec rofi -show drun -theme "$HOME/.config/rofi/launcher.rasi" -show-icons \
+    -icon-theme "$icons" -drun-display-format '{name}' -matching fuzzy -i -terminal alacritty ;;
 notifications) exec swaync-client -t ;;
 clip) shift; exec timeout 10s python3 "$here/../lib/clipboard.py" "$@" ;;
 connection)
