@@ -18,6 +18,7 @@ Rectangle {
     border.color: checked || expanded ? Qt.alpha(tone, .55) : "transparent"
     scale: body.pressed ? 0.98 : 1
     Behavior on color {
+        enabled: ThemeReader.progress >= 1
         ColorAnimation {
             duration: 120
         }

@@ -1,5 +1,6 @@
 """One palette for GTK CSS, Quickshell and existing theme consumers."""
 import json
+import stat
 import time
 import os
 import sys
@@ -102,6 +103,45 @@ background="{c['accent']}"
     return text
 
 
+def receivers():
+    runtime, display = os.getenv("XDG_RUNTIME_DIR"), os.getenv("WAYLAND_DISPLAY")
+    if not runtime or not display or not os.getenv("HYPRLAND_INSTANCE_SIGNATURE"):
+        return
+    folder = Path(runtime) / ("hybrid-colors-" + Path(display).name)
+    for pipe in folder.glob("[0-9]*"):
+        try:
+            if pipe.name.isdigit() and stat.S_ISFIFO(pipe.lstat().st_mode):
+                yield os.open(pipe, os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        except OSError:
+            continue
+
+
+def broadcast(fds, data):
+    for fd in fds:
+        try:
+            os.write(fd, data)
+        except OSError:
+            pass  # Busy or closed terminals receive the final TOML on reload.
+
+
+def fade(previous, colors, fps, send):
+    start = time.monotonic()
+    last = None
+    while True:
+        elapsed = time.monotonic() - start
+        t = min(1, elapsed / .8)
+        weight = t*t*(3-2*t)
+        frame = "".join(blend(previous[k], colors[k], weight)[1:] for k in ("ink","base"))
+        if frame != last:
+            send((frame+"\n").encode())
+            last = frame
+        if t >= 1:
+            return
+        # Schedule against absolute time, never replay missed frames.
+        deadline = start + min(.8, (int(elapsed*fps)+1)/fps)
+        time.sleep(max(0, deadline-time.monotonic()))
+
+
 if __name__ == '__main__':
     if sys.argv[1] == "mode":
         try:
@@ -123,14 +163,17 @@ if __name__ == '__main__':
     save('colors.css', ''.join(f'@define-color {k} {v};\n' for k,v in colors.items()))
     save('current', '{base} {ink} {accent}\n'.format(**colors))
 
-    # Only the terminal import changes per frame. GTK and QML receive one target.
-    if (os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and previous and previous!=colors
-            and (luminance(previous["base"])>.4)==(luminance(colors["base"])>.4)):
-        start=time.monotonic()
-        for step in range(1,17):
-            t=step/16
-            time.sleep(max(0,start+.8*t-time.monotonic()))
-            frame={k:blend(previous.get(k,v),v,t*t*(3-2*t)) for k,v in colors.items()}
-            save("colors.toml",terminal(frame))
-    else:
+    fds = list(receivers()) if previous != colors else []
+    try:
+        if fds and previous.get("ink") and previous.get("base") and (
+                (luminance(previous["base"])>.4)==(luminance(colors["base"])>.4)):
+            import performance
+            fps = max((m["refreshRate"] for m in performance.monitors()), default=60)
+            fade(previous, colors, fps, lambda data: broadcast(fds, data))
         save("colors.toml",terminal(colors))
+        if fds:
+            time.sleep(.05)  # Let the terminal reload before clearing OSC overrides.
+    finally:
+        broadcast(fds, b"reset\n")
+        for fd in fds:
+            os.close(fd)

@@ -130,6 +130,9 @@ with TemporaryDirectory() as folder:
     assert result["text"].index("dGPU")<result["text"].index("iGPU")
     assert all(i in result["text"].replace("\u2007","") for i in ("18%|51°","32%","iGPU —|45°","dGPU 41%|64°"))
     assert "41%" in result["tooltip"]
+    assert "dGPU" in sample(root,part="dgpu")["text"] and "iGPU" not in sample(root,part="dgpu")["text"]
+    assert "iGPU" in sample(root,part="gpu")["text"] and "dGPU" not in sample(root,part="gpu")["text"]
+    assert "51°" in sample(root,part="cpu")["text"]
     (gpu/"power").mkdir()
     (gpu/"power/runtime_status").write_text("suspended")
     assert "64°" not in sample(root)["text"] and "asleep" in sample(root)["tooltip"]

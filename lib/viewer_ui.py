@@ -113,6 +113,8 @@ class Viewer(Gtk.Window):
         if self.player:
             self.cancel_scan()
             GLib.source_remove(self.timer)
+            if self.wave_tick:
+                self.wave.remove_tick_callback(self.wave_tick)
             self.player.set_state(Gst.State.NULL)
         if Gtk.main_level():
             Gtk.main_quit()
@@ -290,7 +292,18 @@ class Viewer(Gtk.Window):
         actions.pack_end(end,False,False,0)
         content.add(actions)
         self.box.pack_start(content,self.kind=="audio",True,0)
+        self.wave_tick = None
         self.timer = GLib.timeout_add(100,self.tick)
+
+    def advance_wave(self, widget, clock):
+        # Keep pipeline queries off the frame clock. Only repaint if the
+        # playhead actually advances on screen, including during fast playback.
+        elapsed = max(0, clock.get_frame_time() - self.sample_time) / 1_000_000
+        pos = min(self.duration, self.position + elapsed * self.rate)
+        if self.preview is None and abs(pos - self.wave_position)*widget.get_allocated_width() >= self.duration*.25:
+            self.wave_position = pos
+            widget.queue_draw()
+        return True
 
     def skip_button(self,delta):
         btn = Gtk.Button(label="↶ 10" if delta<0 else "10 ↷")
@@ -324,7 +337,7 @@ class Viewer(Gtk.Window):
 
     def draw_wave(self,widget,ctx):
         w,h = widget.get_allocated_width(),widget.get_allocated_height()
-        fraction = self.preview if self.preview is not None else self.position/max(.001,self.duration)
+        fraction = self.preview if self.preview is not None else getattr(self,"wave_position",self.position)/max(.001,self.duration)
         x = min(w,max(0,w*fraction))
         count = max(1,w//4)
         if self.levels and len(self.peaks)!=count:
@@ -366,7 +379,8 @@ class Viewer(Gtk.Window):
             if self.player.seek(speed,Gst.Format.TIME,Gst.SeekFlags.FLUSH|Gst.SeekFlags.ACCURATE,
                                 Gst.SeekType.SET,int(target*Gst.SECOND),Gst.SeekType.NONE,-1):
                 self.rate = speed
-                self.position = target
+                self.position = self.wave_position = target
+                self.sample_time = GLib.get_monotonic_time()
                 self.speed.set_label(f"× {speed:.1f}")
                 self.wave.queue_draw()
         return True
@@ -386,11 +400,22 @@ class Viewer(Gtk.Window):
         previous = self.position,self.duration
         self.duration = max(0,self.player.query_duration(Gst.Format.TIME)[1]/Gst.SECOND)
         self.position = max(0,self.player.query_position(Gst.Format.TIME)[1]/Gst.SECOND)
-        if previous != (self.position,self.duration):
-            self.wave.queue_draw()
+        self.sample_time = GLib.get_monotonic_time()
+        playing = self.playing()
+        if playing and self.duration and self.wave.get_mapped():
+            if not self.wave_tick:
+                self.wave_position = self.position
+                self.wave_tick = self.wave.add_tick_callback(self.advance_wave)
+        else:
+            if self.wave_tick:
+                self.wave.remove_tick_callback(self.wave_tick)
+                self.wave_tick = None
+            self.wave_position = self.position
+            if previous != (self.position,self.duration):
+                self.wave.queue_draw()
         self.elapsed.set_text(timestamp(self.position if self.preview is None else self.duration*self.preview))
         self.length.set_text(timestamp(self.duration))
-        icon = "pause" if self.playing() else "start"
+        icon = "pause" if playing else "start"
         name = "media-playback-"+icon+"-symbolic"
         if self.play.get_child().props.icon_name != name:
             self.play.get_child().set_from_icon_name(name,Gtk.IconSize.LARGE_TOOLBAR)

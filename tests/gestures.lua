@@ -10,9 +10,10 @@ hl = {
     timer=function(cb,opts)
         timers[#timers+1]={call=cb,opts=opts}
         tick=tick or cb
-        return {set_enabled=function(_,value) if tick==cb then enabled=value end end}
+        return {set_timeout=function(_,ms) opts.timeout=ms end, set_enabled=function(_,value) if tick==cb then enabled=value end end}
     end,
     is_key_down=function(key) return keys[key] end,
+    get_monitor_at=function(x,y) return {refresh_rate=x<11 and 120 or 240} end,
     get_cursor_pos=function() return cursor end,
     get_windows=function()
         return active.floating and {{at={x=0,y=0},size={x=800,y=600},visible=true}} or {}
@@ -30,12 +31,14 @@ tick()
 assert(not enabled and events[3]=="hybrid:commit")
 local start,finish=binds["SUPER + mouse:272"], binds["SUPER + mouse:272:up"]
 start()
+assert(timers[1].opts.timeout==8)
 cursor.x=10
 tick()
 assert(#events==3)
 cursor.x=11
 tick()
 tick()
+assert(timers[1].opts.timeout==4)
 assert(events[4]=="hybrid:drag:3:8" and events[5]=="hybrid:point:11:8" and #events==5)
 keys.Escape=true
 tick()

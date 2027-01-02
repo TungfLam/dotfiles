@@ -35,6 +35,7 @@ frames_dir() {
   [[ -d $frames && -O $frames && ! -L $frames ]]
 }
 case ${1:-} in
+performance) shift; exec python3 "$here/../lib/performance.py" "$@" ;;
 view) shift; exec python3 "$here/../lib/viewer.py" "$@" ;;
 discard) frames_dir "$2" && rm -rf -- "$frames" ;;
 shell) launch_shell; wait ;;
@@ -95,7 +96,7 @@ connection)
   if ! timeout .6 qs ipc -p "$shell" call hybrid connection "$2" 2>/dev/null; then
     if [[ $2 == wifi ]]; then echo '{"text":"󰤭"}'; else echo '{"text":""}'; fi
   fi ;;
-sensors) exec python3 "$here/../lib/sensors.py" ;;
+sensors) shift; exec python3 "$here/../lib/sensors.py" "$@" ;;
 palette) cat "$cache/theme.json" ;;
 lock)
   # A missing monitor or avatar must never prevent locking.

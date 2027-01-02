@@ -1,6 +1,6 @@
 @import url("../../.cache/hybrid/colors.css");
 * { font-family: Inter, "JetBrainsMono Nerd Font", sans-serif; font-size: 12px; font-weight: 600; min-height: 0; }
-window#waybar, #custom-meter, #network.rate { transition: background-color 800ms ease, color 800ms ease; }
+window#waybar, #meter, #network.rate { transition: background-color 800ms ease, color 800ms ease; }
 window#waybar { background: alpha(@bar, 0.86); color: @ink; border-radius: 9px; }
 #workspaces, #custom-wallpaper, #tray, #custom-wifi, #custom-bt, #wireplumber, #battery, #clock, #custom-notification, #custom-control, #custom-record {
   margin: 5px 3px; padding: 0 8px; border-radius: 6px; background: alpha(@surface, 0.85);
@@ -30,9 +30,18 @@ window#waybar { background: alpha(@bar, 0.86); color: @ink; border-radius: 9px; 
 #custom-control:hover { background: @accent; }
 tooltip { background: @base; border: 1px solid @line; border-radius: 10px; }
 tooltip label { color: @ink; }
-#custom-meter, #network.rate { background: alpha(@surface, 0.85); margin: 5px 4px; border-radius: 6px; padding: 0 9px; }
+#meter, #network.rate { background: alpha(@surface, 0.85); margin: 5px 4px; border-radius: 6px; padding: 0 9px; }
 #network.rate { color: @green; min-width: 158px; font-size: 11px; font-family: "JetBrainsMono Nerd Font", monospace; }
 #clock { font-size: 16px; font-weight: 700; background: transparent; }
 #custom-wallpaper { color: @accent; font-size: 15px; }
 #custom-wallpaper:hover { background: @hover; }
-#custom-meter { font-family: "JetBrainsMono Nerd Font", monospace; font-size: 11px; }
+#meter { padding: 0 5px; }
+#custom-cpu, #custom-disk, #custom-ram, #custom-dgpu, #custom-gpu {
+  font-family: "JetBrainsMono Nerd Font", monospace; font-size: 11px;
+  padding: 0 4px; transition: color 800ms ease;
+}
+#custom-cpu { color: @blue; }
+#custom-disk { color: @pink; }
+#custom-ram { color: @accent; }
+#custom-dgpu { color: @gold; }
+#custom-gpu { color: @green; }

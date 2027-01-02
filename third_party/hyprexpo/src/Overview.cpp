@@ -1325,12 +1325,6 @@ COverview::COverview(PHLWORKSPACE startedOn_, PHLMONITOR monitor_, bool swipe_, 
 
     Render::GL::g_pHyprOpenGL->makeEGLCurrent();
 
-    const auto tileSize = Hyprexpo::aspectCorrectTileSize(pMonitor->m_size.x, pMonitor->m_size.y, gridShape.cols, gridShape.rows, 0.0);
-    CBox       monbox{0, 0, tileSize.w * 2, tileSize.h * 2};
-
-    if (!ENABLE_LOWRES)
-        monbox = {{0, 0}, pMonitor->m_pixelSize};
-
     int          currentid = 0;
 
     settleWorkspaceMoveAnimations();
@@ -1352,14 +1346,14 @@ COverview::COverview(PHLWORKSPACE startedOn_, PHLMONITOR monitor_, bool swipe_, 
             currentid = i;
 
         image.pWorkspace = PWORKSPACE;
-        if (Hyprexpo::Capture::captureWorkspacePreview({
+        if (Hyprexpo::Capture::captureGridTile({
             .monitor              = PMONITOR,
             .workspace            = PWORKSPACE,
             .startedOn            = startedOn,
-            .box                  = monbox,
+            .box                  = {},
             .showPinnedWindows    = showPinnedWindowsInPreview(),
             .blockSurfaceFeedback = true,
-        }, image.fb)) {
+        }, image.fb, gridShape.cols, gridShape.rows, PWORKSPACE == startedOn)) {
             const auto owner = PWORKSPACE ? PWORKSPACE->m_monitor.lock() : PHLMONITOR{};
             image.wasActiveOnSource = owner && PWORKSPACE == owner->m_activeWorkspace;
             image.hadPinnedWindows = monitorHasPinnedPreviewWindows(owner);
@@ -1381,8 +1375,6 @@ COverview::COverview(PHLWORKSPACE startedOn_, PHLMONITOR monitor_, bool swipe_, 
     if (!swipe) {
         *size = pMonitor->m_size;
         *pos  = {0, 0};
-
-        size->setCallbackOnEnd([this](auto) { redrawAll(true); });
     }
 
     openedID = currentid;

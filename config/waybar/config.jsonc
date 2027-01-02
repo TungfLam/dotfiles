@@ -5,7 +5,7 @@
   "margin-top": 10,
   "margin-left": 10,
   "margin-right": 10,
-  "modules-left": ["hyprland/workspaces", "custom/wallpaper", "custom/meter"],
+  "modules-left": ["hyprland/workspaces", "custom/wallpaper", "group/meter"],
   "modules-center": ["clock"],
   "modules-right": ["network#rate", "custom/record", "custom/notification", "tray", "custom/wifi", "custom/bt", "wireplumber", "battery", "custom/control"],
   "hyprland/workspaces": {"format": "{icon}", "format-icons": {"active": "●", "default": "●", "empty": "○", "persistent": "●", "urgent": "●"}, "persistent-workspaces": {"*": 9}, "on-click": "activate", "disable-scroll": false, "tooltip": true, "tooltips": {"default": "Workspace {id}", "active": "Workspace {id}", "empty": "Workspace {id}"}},
@@ -20,6 +20,11 @@
   "custom/control": {"format": "", "tooltip-format": "Quick Settings · Super + A", "on-click": "~/.local/bin/desk control"},
   "fixed-center": true,
   "custom/wallpaper": {"format": "", "tooltip-format": "Wallpapers", "on-click": "~/.local/bin/desk wallpaper"},
-  "custom/meter": {"exec": "~/.local/bin/desk sensors", "return-type": "json", "restart-interval": 3, "hide-empty-text": true, "on-click": "~/.local/bin/desk open monitor"},
+  "group/meter": {"orientation":"horizontal","modules":["custom/cpu", "custom/disk", "custom/ram", "custom/dgpu", "custom/gpu"]},
+  "custom/cpu": {"exec": "~/.local/bin/desk sensors cpu", "return-type": "json", "restart-interval": 3, "hide-empty-text": true, "on-click": "~/.local/bin/desk open monitor"},
+  "custom/disk": {"exec": "~/.local/bin/desk sensors disk", "return-type": "json", "restart-interval": 3, "hide-empty-text": true, "on-click": "~/.local/bin/desk open monitor"},
+  "custom/ram": {"exec": "~/.local/bin/desk sensors ram", "return-type": "json", "restart-interval": 3, "hide-empty-text": true, "on-click": "~/.local/bin/desk open monitor"},
+  "custom/dgpu": {"exec": "~/.local/bin/desk sensors dgpu", "return-type": "json", "restart-interval": 3, "hide-empty-text": true, "on-click": "~/.local/bin/desk open monitor"},
+  "custom/gpu": {"exec": "~/.local/bin/desk sensors gpu", "return-type": "json", "restart-interval": 3, "hide-empty-text": true, "on-click": "~/.local/bin/desk open monitor"},
   "network#rate": {"interval": 1, "format": "↓ {bandwidthDownBytes}   ↑ {bandwidthUpBytes}", "format-disconnected": "", "tooltip-format": "{ifname}"}
 }

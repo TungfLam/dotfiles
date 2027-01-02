@@ -98,19 +98,18 @@ PanelWindow {
         opacity: root.shown ? 1 : 0
         Behavior on opacity {
             enabled: !root.instantOpen || root.leaving
-            NumberAnimation {
+            OpacityAnimator {
                 duration: 145
             }
         }
         Behavior on y {
             enabled: !root.instantOpen || root.leaving
-            NumberAnimation {
+            YAnimator {
                 duration: 155
                 easing.type: Easing.OutCubic
             }
         }
         radius: 10
-        Behavior on color { ColorAnimation { duration: 400 } }
         color: Qt.alpha(root.theme.base, root.panelOpacity)
         border.color: root.theme.line
         MouseArea {

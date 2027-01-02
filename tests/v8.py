@@ -61,5 +61,5 @@ with tempfile.TemporaryDirectory() as tmp:
             runpy.run_path(str(script),run_name="__main__")
         finally:
             os.chdir(script.parents[1])
-    assert len(frames)==16 and len({f["primary"]["background"] for f in frames})>=8
+    assert len(frames)==1
     assert frames[-1]==tomllib.loads(palette.terminal(palette.palette(*args)))["colors"]

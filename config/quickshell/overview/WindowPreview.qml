@@ -20,6 +20,7 @@ Rectangle {
     border.color: hovered ? tile.paletteData.accent : client.hidden ? tile.paletteData.muted : tile.paletteData.line
     border.width: hovered ? 2 : 1
     Behavior on border.color {
+        enabled: ThemeReader.progress >= 1
         ColorAnimation {
             duration: 110
         }

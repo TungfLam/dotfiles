@@ -761,7 +761,7 @@ void COverview::onSwipeEnd(bool switchToSelection) {
     *size = MON->m_size;
     *pos  = {0, 0};
 
-    size->setCallbackOnEnd([this](WP<Hyprutils::Animation::CBaseAnimatedVariable> thisptr) { redrawAll(true); });
+    size->setCallbackOnEnd(nullptr);
 
     swipeWasCommenced = true;
     m_isSwiping       = false;

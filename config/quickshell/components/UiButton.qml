@@ -13,6 +13,7 @@ Rectangle {
     radius: 8
     color: selected ? Qt.alpha(tint, 0.16) : hit.containsMouse ? tones.hover : tones.surface
     Behavior on color {
+        enabled: ThemeReader.progress >= 1
         ColorAnimation {
             duration: 120
         }

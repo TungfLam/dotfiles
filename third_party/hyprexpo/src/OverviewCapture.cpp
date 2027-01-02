@@ -4,6 +4,7 @@
 #include "HyprexpoConfig.hpp"
 #include "HyprexpoLogic.hpp"
 #include "PreviewFramebuffer.hpp"
+#include "PreviewSize.hpp"
 #include "PreviewMonitorGeometry.hpp"
 
 #define private   public
@@ -172,6 +173,26 @@ void notifyOverviewCaptureConfigReload() {
 
 bool isCapturingWorkspacePreview() {
     return g_workspaceCaptureDepth > 0;
+}
+
+bool captureGridTile(SWorkspaceCaptureRequest request, SP<Render::IFramebuffer>& framebuffer, int cols, int rows, bool fullSize) {
+    const auto mon = request.monitor;
+    if (!mon)
+        return false;
+
+    // Rotation and foreign outputs use a separate projection in captureWorkspacePreview.
+    const auto owner = request.workspace ? request.workspace->m_monitor.lock() : mon;
+    if (!fullSize && mon->m_transform == WL_OUTPUT_TRANSFORM_NORMAL && (!owner || owner == mon)) {
+        const auto [width, height] = previewSize(mon->m_pixelSize.x, mon->m_pixelSize.y, cols, rows);
+        if (width < mon->m_pixelSize.x) {
+            request.box = CBox{0, 0, static_cast<double>(width), static_cast<double>(height)};
+            if (captureWorkspacePreview(request, framebuffer))
+                return true;
+        }
+    }
+
+    request.box = CBox{{0, 0}, mon->m_pixelSize};
+    return captureWorkspacePreview(request, framebuffer);
 }
 
 bool captureWorkspacePreview(const SWorkspaceCaptureRequest& original, SP<Render::IFramebuffer>& framebuffer) {

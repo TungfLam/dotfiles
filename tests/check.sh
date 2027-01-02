@@ -104,8 +104,14 @@ ln -sfn "$tmp/missing" "$HOME/.config/hypr/hyprland.lua"
 [[ $HOME/.config/hypr/hyprland.lua -ef config/hypr/hyprland.lua ]]
 python3 tests/windows.py
 lua tests/gestures.lua
+lua tests/monitors.lua
+python3 tests/timing.py
 lua tests/expo.lua
 ./tests/hyprexpo.sh
+if command -v g++ >/dev/null; then
+  g++ -std=c++20 -Wall -Wextra -Ithird_party/hyprexpo/src tests/preview.cpp -o "$tmp/preview"
+  "$tmp/preview"
+fi
 python3 tests/cursors.py
 python3 tests/session.py
 python3 tests/ui.py

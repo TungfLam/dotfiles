@@ -17,8 +17,8 @@ Rectangle {
     color: Qt.tint(theme.surface, Qt.alpha(accent, landing ? .19 : selected ? .09 : 0))
     border.width: selected || landing ? 2 : 1
     border.color: selected || landing ? accent : Qt.alpha(theme.line, .68)
-    Behavior on color { ColorAnimation { duration: 110 } }
-    Behavior on border.color { ColorAnimation { duration: 110 } }
+    Behavior on color { enabled: ThemeReader.progress >= 1; ColorAnimation { duration: 110 } }
+    Behavior on border.color { enabled: ThemeReader.progress >= 1; ColorAnimation { duration: 110 } }
 
     MouseArea {
         anchors.fill: parent

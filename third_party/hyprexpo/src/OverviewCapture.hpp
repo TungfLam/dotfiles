@@ -29,6 +29,8 @@ struct SWindowCaptureResult {
 
 bool isCapturingWorkspacePreview();
 
+bool captureGridTile(SWorkspaceCaptureRequest request, SP<Render::IFramebuffer>& framebuffer, int cols, int rows, bool fullSize);
+
 bool captureWorkspacePreview(const SWorkspaceCaptureRequest& request, SP<Render::IFramebuffer>& framebuffer);
 
 SWindowCaptureResult captureWindowPreview(const WP<Layout::ITarget>& target, const PHLWINDOWREF& window, const PHLMONITORREF& monitor, const Vector2D& pixelSize);

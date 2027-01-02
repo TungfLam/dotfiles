@@ -27,7 +27,7 @@
 #include <string>
 #include <vector>
 
-void COverview::redrawID(int id, bool forcelowres) {
+void COverview::redrawID(int id) {
     const auto MON = pMonitor.lock();
     if (!MON)
         return;
@@ -49,14 +49,6 @@ void COverview::redrawID(int id, bool forcelowres) {
 
     id = std::clamp(id, 0, (int)images.size() - 1);
 
-    CBox monbox{0, 0, MON->m_pixelSize.x, MON->m_pixelSize.y};
-
-    if (!forcelowres && (size->value() != MON->m_size || closing))
-        monbox = {{0, 0}, MON->m_pixelSize};
-
-    if (!ENABLE_LOWRES)
-        monbox = {{0, 0}, MON->m_pixelSize};
-
     auto& image = images[id];
 
     PHLWORKSPACE PWORKSPACE;
@@ -72,30 +64,20 @@ void COverview::redrawID(int id, bool forcelowres) {
         }
     }
     image.pWorkspace = PWORKSPACE;
-    if (Hyprexpo::Capture::captureWorkspacePreview({
+    if (Hyprexpo::Capture::captureGridTile({
         .monitor                   = MON,
         .workspace                 = PWORKSPACE,
         .startedOn                 = startedOn,
-        .box                       = monbox,
+        .box                       = {},
         .showPinnedWindows         = showPinnedWindowsInPreview(),
         .animateStartedOnRestore   = true,
-    }, image.fb)) {
+    }, image.fb, gridShape.cols, gridShape.rows, closing || id == openedID)) {
         const auto owner = PWORKSPACE ? PWORKSPACE->m_monitor.lock() : PHLMONITOR{};
         image.wasActiveOnSource = owner && PWORKSPACE == owner->m_activeWorkspace;
         image.hadPinnedWindows = monitorHasPinnedPreviewWindows(owner);
     }
 
     blockOverviewRendering = false;
-}
-
-void COverview::redrawAll(bool forcelowres) {
-    const auto MON = pMonitor.lock();
-    if (!MON)
-        return;
-
-    for (size_t i = 0; i < images.size(); ++i) {
-        redrawID(i, forcelowres);
-    }
 }
 
 void COverview::damage() {
@@ -228,7 +210,8 @@ void COverview::close(bool switchToSelection) {
 
     closing = true;
 
-    redrawAll();
+    // Preserve cached neighbours. Only the destination expands to full size.
+    redrawID(SAFEID);
 
     if (switchToSelection && (TILE.workspaceID != WORKSPACE_INVALID || emptyTilesSelectable) &&
         (TILE.workspaceID != activeWorkspaceID(MON) || Desktop::focusState()->monitor() != MON)) {
@@ -281,11 +264,9 @@ void COverview::close(bool switchToSelection) {
 
 void COverview::onPreRender() {
     m_background.update(pMonitor.lock());
-    if (!closing)
-        flushQueuedRedraws();
     if (damageDirty) {
         damageDirty = false;
-        redrawID(closing ? (closeOnID == -1 ? openedID : closeOnID) : openedID);
+        queueRedrawID(closing && closeOnID != -1 ? closeOnID : openedID);
     }
     flushQueuedRedraws(false);
 }

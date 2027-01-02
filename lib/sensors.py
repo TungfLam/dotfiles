@@ -1,10 +1,10 @@
-"""One Waybar stream for dynamically numbered hwmon and DRM devices."""
+"""Waybar streams for dynamically numbered hwmon and DRM devices."""
 import json
+import sys
 from pathlib import Path
 import re
 import time
 import shutil
-import subprocess
 
 
 def read(path):
@@ -77,43 +77,44 @@ def storage():
     return ratio, lines
 
 
-def narrow_bar():
-    try:
-        monitors = json.loads(subprocess.check_output(["hyprctl","-j","monitors"],timeout=1))
-        return any(m["width"]/m["scale"] <= 1450 for m in monitors)
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-        return False
-
-
-def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None,disk=None,compact=False):
+def sample(root=Path("/sys/class"),cpu="—",ram="—",disk=None,compact=False,part=None):
     values=[]
     tips=[]
     def field(value):
         return value.rjust(4,"\u2007")
-    def add(text,name):
-        if colors:
-            text=f"<span foreground='{colors[name]}'>{text}</span>"
-        values.append(text)
-    heat="—"
-    for hw in sorted((root/"hwmon").glob("hwmon*")):
-        if read(hw/"name") in {"k10temp","zenpower","coretemp","cpu_thermal","x86_pkg_temp"}:
-            result=temp(hw, ["package id 0","tdie","tctl"])
-            if result:
-                heat=result
-                break
-    add(f" {field(cpu)}|{field(heat)}","blue")
-    used, lines = disk or storage()
-    add(f" {field(used)}","pink")
-    add(f" {field(ram)}","accent")
-    tips.extend([f"CPU  {cpu} · {heat}", f"RAM  {ram}"])
-    tips.extend(lines)
+    def reading_json():
+        if any("—" in line for line in tips):
+            tips.append("—  Driver reading unavailable")
+        return {"text":(" " if compact else "  ").join(values),"tooltip":"\n".join(tips)}
+    if part=="disk":
+        used, lines = disk or storage()
+        return {"text":f" {field(used)}","tooltip":"\n".join(lines)}
+    if part=="ram":
+        return {"text":f" {field(ram)}","tooltip":f"RAM  {ram}"}
+    if part in (None,"cpu"):
+        heat="—"
+        for hw in sorted((root/"hwmon").glob("hwmon*")):
+            if read(hw/"name") in {"k10temp","zenpower","coretemp","cpu_thermal","x86_pkg_temp"}:
+                result=temp(hw, ["package id 0","tdie","tctl"])
+                if result:
+                    heat=result
+                    break
+        values.append(f" {field(cpu)}|{field(heat)}")
+        tips.append(f"CPU  {cpu} · {heat}")
+        if part=="cpu":
+            return reading_json()
+        used, lines = disk or storage()
+        values.extend([f" {field(used)}",f" {field(ram)}"])
+        tips.extend([f"RAM  {ram}",*lines])
     cards = sorted({(card/"device").resolve() for card in (root/"drm").glob("card*")
                     if re.fullmatch(r"card\d+", card.name) and (card/"device").exists()})
     for device in sorted(cards,key=lambda d:{"dGPU":0,"iGPU":1,"GPU":2}[gpu_kind(d)]):
         label=gpu_kind(device)
+        if part and (part=="dgpu") != (label=="dGPU"):
+            continue
         if read(device/"power/runtime_status") in {"suspending","suspended","resuming"}:
             tips.append(f"{label}  {device.name} · asleep")
-            add(f"{label} {field('—')}|{field('—')}", "gold" if label=="dGPU" else "green")
+            values.append(f"{label} {field('—')}|{field('—')}")
             continue
         busy=read(device/"gpu_busy_percent")
         usage=f"{busy}%" if busy.isdigit() else "—"
@@ -123,41 +124,27 @@ def sample(root=Path("/sys/class"),cpu="—",ram="—",colors=None,disk=None,com
             if value:
                 heat=value
                 break
-        add(f"{label} {field(usage)}|{field(heat)}", "gold" if label=="dGPU" else "green")
+        values.append(f"{label} {field(usage)}|{field(heat)}")
         tips.append(f"{label}  {device.name} · {usage} · {heat}")
-    if any("—" in line for line in tips):
-        tips.append("—  Driver reading unavailable")
-    return {"text":(" " if compact else "  ").join(values),"tooltip":"\n".join(tips)}
+    return reading_json()
 
 
 if __name__ == "__main__":
+    part=sys.argv[1] if len(sys.argv)>1 else None
     proc=Path("/proc")
-    previous=cpu_ticks(proc)
-    compact=narrow_bar()
+    previous=cpu_ticks(proc) if part in ("cpu",None) else None
     refresh_disk=0
-    previous_colors=None
-    from palette import blend
+    disk=None
     try:
         while True:
             start=time.monotonic()
-            if start>=refresh_disk:
+            if part in ("disk",None) and start>=refresh_disk:
                 disk=storage()
                 refresh_disk=start+10
-            current=cpu_ticks(proc)
-            try:
-                colors=json.loads(read(Path.home()/".cache/hybrid/theme.json"))
-            except ValueError:
-                colors=None
-            reading = sample(cpu=percent(current,previous),ram=memory(proc),colors=colors,disk=disk,compact=compact)
-            # Pango markup overrides CSS. Reuse this sample for the whole fade.
-            if colors and previous_colors and colors != previous_colors:
-                for i in range(12):
-                    values = {colors[k]:blend(previous_colors.get(k,v),v,i/12) for k,v in colors.items()}
-                    text = re.sub(r"#[a-fA-F0-9]{6}",lambda m:values.get(m[0],m[0]),reading["text"])
-                    print(json.dumps(dict(reading,text=text)),flush=True)
-                    time.sleep(max(0,start+.8*(i+1)/12-time.monotonic()))
+            current=cpu_ticks(proc) if previous else None
+            reading=sample(cpu=percent(current,previous) if previous else "—",
+                           ram=memory(proc) if part in ("ram",None) else "—",disk=disk,part=part)
             print(json.dumps(reading),flush=True)
-            previous_colors=colors
             previous=current
             time.sleep(max(0,1-time.monotonic()+start))
     except BrokenPipeError:

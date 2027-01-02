@@ -6,8 +6,12 @@ hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
 require("hosts.default")
 hl.env("XMODIFIERS", "@im=fcitx")
 hl.config({
+    animations = { enabled = true },
+    misc = { vrr = 0 },
+    debug = { vfr = true },
     general = { gaps_in = 5, gaps_out = 10, border_size = 2, resize_on_border = true, extend_border_grab_area = 12 },
-    decoration = { rounding = 9, blur = { enabled = true, size = 3, passes = 1 } },
+    decoration = { rounding = 9, blur = { enabled = true, size = 3, passes = 1, new_optimizations = true },
+        shadow = { enabled = true, range = 4, render_power = 3 } },
     cursor = { no_warps = true, persistent_warps = false, warp_on_change_workspace = 0, warp_on_monitor_change = 0 },
     dwindle = { preserve_split = true, use_active_for_splits = true },
     input = { follow_mouse = 1, mouse_refocus = false, kb_layout = "us", touchpad = { natural_scroll = true } }

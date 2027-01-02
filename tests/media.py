@@ -59,6 +59,15 @@ with tempfile.TemporaryDirectory() as tmp:
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32,400,100)
     ui.Viewer.draw_wave(mock,mock.canvas,cairo.Context(surface))
     assert len(mock.peaks)==100
+    mock.wave_position=mock.position=1
+    mock.duration=20
+    mock.sample_time=0
+    mock.rate=2
+    ui.Viewer.advance_wave(mock,mock.canvas,SimpleNamespace(get_frame_time=lambda:8333))
+    assert abs(mock.wave_position-1.016666)<.00001
+    mock.preview=.3
+    ui.Viewer.advance_wave(mock,mock.canvas,SimpleNamespace(get_frame_time=lambda:16666))
+    assert abs(mock.wave_position-1.016666)<.00001
     mock.zoom,mock.offset=1,(0,0)
     ui.Viewer.magnify(mock,2,300,50)
     assert mock.offset==(-100,0)

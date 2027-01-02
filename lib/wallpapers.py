@@ -1,6 +1,8 @@
 """Shared wallpaper library. Keep user pictures and chosen targets out of Git."""
 import configparser
 import lockscreen
+import performance
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import hashlib
 import json
@@ -124,8 +126,26 @@ def desktop(image, restore=False):
             if subprocess.run(["awww","query"],capture_output=True).returncode == 0:
                 break
             time.sleep(.1)
-    command = ["awww","img","--resize","crop","--transition-type"]
-    motion = ["--transition-fps","60","--transition-duration","1.8",
+    groups = {}
+    if not restore:
+        for monitor in performance.monitors():
+            fps = min(255, max(1, round(monitor["refreshRate"])))
+            groups.setdefault(fps, []).append(monitor["name"])
+    if len(groups) < 2:
+        return paint(image, restore, next(iter(groups), 60), [])
+    # Mixed refresh rates need separate awww requests starting together.
+    with ThreadPoolExecutor(max_workers=len(groups)) as pool:
+        jobs = [pool.submit(paint, image, False, fps, names) for fps,names in groups.items()]
+        for job in jobs:
+            job.result()
+
+
+def paint(image, restore, fps, names):
+    command = ["awww","img","--resize","crop"]
+    if names:
+        command += ["--outputs", ",".join(names)]
+    command += ["--transition-type"]
+    motion = ["--transition-fps",str(fps),"--transition-duration","1.8",
               "--transition-bezier","0.22,0.61,0.36,1"]
     effects = [["wave","--transition-wave","30,12","--transition-angle","25",*motion],
                ["fade",*motion]]

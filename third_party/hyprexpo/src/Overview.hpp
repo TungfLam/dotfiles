@@ -19,10 +19,6 @@
 #include <string>
 #include <vector>
 
-// saves on resources, but is a bit broken rn with blur.
-// hyprland's fault, but cba to fix.
-constexpr bool ENABLE_LOWRES = false;
-
 class COverview final : public IOverviewSession {
   public:
     // The monitor is passed in rather than resolved from the cursor: with
@@ -115,8 +111,7 @@ class COverview final : public IOverviewSession {
     };
 
   private:
-    void       redrawID(int id, bool forcelowres = false);
-    void       redrawAll(bool forcelowres = false);
+    void       redrawID(int id);
     void       onWorkspaceChange();
     void       fullRender(Render::CRenderContext& ctx) override;
     Hyprexpo::SGridShape currentGridShape() const;

@@ -17,6 +17,10 @@ local function track(x, y)
     end
     emit("point:" .. x .. ":" .. y)
 end
+local function dragInterval(x,y)
+    local monitor = hl.get_monitor_at(x,y)
+    return math.max(1, math.floor(1000 / math.max(1, monitor and monitor.refresh_rate or 60)))
+end
 local timer
 timer = hl.timer(function()
     if hl.is_key_down("Escape") then
@@ -26,12 +30,18 @@ timer = hl.timer(function()
         switching = false
         emit("commit")
     elseif drag then
-        drag.ticks = drag.ticks + 1
-        if drag.ticks > 3750 then
+        drag.elapsed = drag.elapsed + drag.interval
+        if drag.elapsed >= 60000 then
             drag = nil
             emit("cancel")
         else
-            track(point())
+            local x,y = point()
+            local interval = dragInterval(x,y)
+            if interval ~= drag.interval then
+                drag.interval = interval
+                timer:set_timeout(interval)
+            end
+            track(x,y)
         end
     end
     if not switching and not drag then timer:set_enabled(false) end
@@ -40,6 +50,7 @@ timer:set_enabled(false)
 
 local function step(direction)
     if drag then return end
+    if not switching then timer:set_timeout(16) end
     switching = true
     emit("step:" .. direction)
     timer:set_enabled(true)
@@ -71,7 +82,8 @@ hl.bind("SUPER + mouse:272", function()
         native = true
         return hl.dispatch(move)
     end
-    drag = {startX=x, startY=y, x=x, y=y, ticks=0}
+    drag = {startX=x, startY=y, x=x, y=y, elapsed=0, interval=dragInterval(x,y)}
+    timer:set_timeout(drag.interval)
     timer:set_enabled(true)
 end)
 hl.bind("SUPER + mouse:272", function()
